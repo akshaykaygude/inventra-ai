@@ -10,6 +10,8 @@ Inventra AI is an intelligent inventory management platform designed for pharmac
 
 - Modular FastAPI application with a factory that accepts custom settings.
 - Versioned health endpoint at `GET /api/v1/health`.
+- PostgreSQL readiness endpoint at `GET /api/v1/health/ready`.
+- Synchronous SQLAlchemy sessions and an Alembic baseline for future models.
 - Validated application settings from environment variables and a local `.env` file.
 - Swagger UI, ReDoc, and an OpenAPI schema.
 - Automated tests for application startup, settings, and the health response.
@@ -35,9 +37,11 @@ Python, FastAPI, PostgreSQL, Scikit-learn, PyTorch, LangChain, LangGraph, OpenAI
 | Path | Description |
 |---|---|
 | `src/inventra_ai/main.py` | FastAPI application factory and Uvicorn entry point |
-| `src/inventra_ai/api/v1/` | Versioned router and health endpoint |
+| `src/inventra_ai/api/v1/` | Versioned router, liveness, and readiness |
 | `src/inventra_ai/core/config.py` | Validated application settings |
-| `tests/` | Package, health, and configuration tests |
+| `src/inventra_ai/db/` | SQLAlchemy base, engine, and sessions |
+| `alembic.ini`, `migrations/` | Alembic configuration and baseline revision |
+| `tests/` | Unit tests and PostgreSQL integration tests |
 | `docs/` | Project documentation |
 | `configs/` | Project configuration directory |
 | `.env.example` | Sample local environment configuration |
@@ -84,18 +88,95 @@ python -m uvicorn inventra_ai.main:app --host 127.0.0.1 --port 8000
 | Endpoint | Default URL |
 |---|---|
 | Health | <http://127.0.0.1:8000/api/v1/health> |
+| Database readiness | <http://127.0.0.1:8000/api/v1/health/ready> |
 | Swagger UI | <http://127.0.0.1:8000/docs> |
 | ReDoc | <http://127.0.0.1:8000/redoc> |
 | OpenAPI schema | <http://127.0.0.1:8000/openapi.json> |
 
-The health endpoint returns HTTP 200 and `{"status": "healthy"}`.
+Liveness returns HTTP 200 and `{"status": "healthy"}` with or without a
+database. Readiness runs `SELECT 1`. It returns HTTP 200 with
+`{"status": "ready", "database": "connected"}` on success and HTTP 503 with
+`{"status": "not_ready", "database": "unavailable"}` if the database is
+unconfigured or unreachable.
+
+## PostgreSQL Setup on Windows
+
+Use an installed PostgreSQL server and its `psql.exe` client. CI uses
+PostgreSQL 16. From PowerShell, run the client against your local instance,
+adjusting the executable path and port for your installation.
+
+```powershell
+& 'C:\Program Files\PostgreSQL\16\bin\psql.exe' -h 127.0.0.1 -p 5432 -U postgres -d postgres
+```
+
+As a local administrator, run these commands if the dedicated roles and
+databases do not already exist. The `\password` commands prompt interactively.
+
+```sql
+CREATE ROLE inventra_dev LOGIN;
+\password inventra_dev
+CREATE ROLE inventra_test LOGIN;
+\password inventra_test
+CREATE DATABASE inventra_ai OWNER inventra_dev;
+CREATE DATABASE inventra_ai_test OWNER inventra_test;
+```
+
+Set `INVENTRA_DATABASE_URL` in your ignored `.env` using this URL format.
+Replace the placeholder with your local password and percent-encode any
+reserved URL characters in the username or password.
+
+```dotenv
+INVENTRA_DATABASE_URL=postgresql+psycopg://inventra_dev:REPLACE_ME@127.0.0.1:5432/inventra_ai
+```
+
+| Variable | Default |
+|---|---|
+| `INVENTRA_DATABASE_URL` | Unset |
+| `INVENTRA_DATABASE_POOL_SIZE` | `5` persistent connections |
+| `INVENTRA_DATABASE_MAX_OVERFLOW` | `5` extra connections |
+| `INVENTRA_DATABASE_POOL_TIMEOUT` | `5` seconds to wait for a pooled connection |
+| `INVENTRA_DATABASE_CONNECT_TIMEOUT` | `3` seconds for libpq to connect |
+
+The app lifespan owns the synchronous engine and disposes it at shutdown.
+The engine connects on demand and checks pooled connections before reuse.
+Use `Depends(get_db)` in synchronous database-backed endpoints to receive
+a request-scoped SQLAlchemy session. Write operations should commit
+explicitly. The dependency rolls back on exceptions and closes the session
+after use.
+
+Run Alembic from the repository root with the development database URL set.
+The initial revision records the baseline without creating business tables.
+
+```powershell
+python -m alembic upgrade head
+python -m alembic current
+python -m alembic history
+```
 
 ## Lint and Test
 
 ```powershell
 python -m ruff check .
 python -m pytest -v
+python -m pip check
 ```
+
+For real PostgreSQL tests, use the dedicated disposable `inventra_ai_test`
+database. Set the test URL in PowerShell using the same URL format and the
+test role's own credentials. Keep this URL out of committed files.
+
+```powershell
+$env:INVENTRA_TEST_DATABASE_URL = Read-Host 'Dedicated PostgreSQL test URL'
+$env:INVENTRA_REQUIRE_POSTGRESQL = '1'
+python -m pytest -v -m postgresql
+```
+
+The integration suite checks connectivity, readiness, and the Alembic
+upgrade, downgrade, and re-upgrade. CI requires all integration tests
+against its disposable PostgreSQL 16 service. Locally, the integration tests
+are skipped if the test URL is absent and the requirement flag is unset.
+Starlette currently emits a deprecation warning for the HTTPX-backed
+TestClient. HTTPX is retained for compatibility with the supported versions.
 
 ## Development Status
 

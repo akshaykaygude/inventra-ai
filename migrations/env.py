@@ -1,0 +1,34 @@
+"""Run migrations against the configured PostgreSQL database."""
+
+from alembic import context
+from sqlalchemy.exc import SQLAlchemyError
+
+from inventra_ai.core.config import Settings
+from inventra_ai.db.base import Base
+from inventra_ai.db.session import DatabaseUnavailable, create_db_engine
+
+
+def run_migrations() -> None:
+    """Use application settings or explicitly injected migration settings."""
+    if context.is_offline_mode():
+        context.configure(dialect_name="postgresql", target_metadata=Base.metadata)
+        with context.begin_transaction():
+            context.run_migrations()
+        return
+
+    settings = context.config.attributes.get("settings")
+    if settings is None:
+        settings = Settings()
+    engine = create_db_engine(settings)
+    try:
+        with engine.connect() as connection:
+            context.configure(connection=connection, target_metadata=Base.metadata)
+            with context.begin_transaction():
+                context.run_migrations()
+    except SQLAlchemyError:
+        raise DatabaseUnavailable("Database migration failed") from None
+    finally:
+        engine.dispose()
+
+
+run_migrations()

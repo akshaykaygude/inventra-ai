@@ -13,6 +13,9 @@ dependencies = [
     "fastapi>=0.115,<1.0",
     "uvicorn>=0.34,<1.0",
     "pydantic-settings>=2.7,<3.0",
+    "SQLAlchemy>=2.0,<2.1",
+    "psycopg[binary]>=3.2,<4.0",
+    "alembic>=1.14,<2.0",
 ]
 [project.optional-dependencies]
 dev = [
@@ -22,6 +25,9 @@ dev = [
 ]
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+markers = ["postgresql: requires a dedicated PostgreSQL test database"]
 
 [tool.ruff]
 target-version = "py311"

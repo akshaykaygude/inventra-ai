@@ -19,6 +19,11 @@ def test_default_settings(isolated_settings: Path) -> None:
         "environment": "development",
         "debug": False,
         "api_v1_prefix": "/api/v1",
+        "database_url": None,
+        "database_pool_size": 5,
+        "database_max_overflow": 5,
+        "database_pool_timeout": 5,
+        "database_connect_timeout": 3,
     }
     assert get_settings() is settings
 
