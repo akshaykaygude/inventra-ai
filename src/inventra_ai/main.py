@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from inventra_ai.api.auth import configure_auth_openapi
 from inventra_ai.api.v1.router import router as v1_router
 from inventra_ai.core.config import Settings, get_settings
 from inventra_ai.db.session import create_db_engine, create_session_factory
@@ -33,7 +34,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=settings.debug,
         lifespan=lifespan,
     )
+    application.state.settings = settings
     application.include_router(v1_router, prefix=settings.api_v1_prefix)
+    configure_auth_openapi(application, settings.api_v1_prefix)
     return application
 
 

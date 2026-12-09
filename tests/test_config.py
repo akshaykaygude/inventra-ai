@@ -24,6 +24,10 @@ def test_default_settings(isolated_settings: Path) -> None:
         "database_max_overflow": 5,
         "database_pool_timeout": 5,
         "database_connect_timeout": 3,
+        "jwt_secret_key": None,
+        "jwt_access_token_expire_minutes": 30,
+        "jwt_issuer": "inventra-ai",
+        "jwt_audience": "inventra-ai-admin",
     }
     assert get_settings() is settings
 
