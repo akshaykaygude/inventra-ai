@@ -18,9 +18,9 @@ def test_create_app(isolated_settings: Path) -> None:
 
 
 def test_health_endpoint(isolated_settings: Path) -> None:
-    from inventra_ai.main import app
+    from inventra_ai.main import create_app
 
-    with TestClient(app) as client:
+    with TestClient(create_app()) as client:
         response = client.get("/api/v1/health")
 
     assert response.status_code == HTTPStatus.OK
