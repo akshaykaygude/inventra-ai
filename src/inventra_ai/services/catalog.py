@@ -1,0 +1,35 @@
+"""Shared catalog transaction and business errors."""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+_conflicts = {
+    "uq_categories_name_ci": "A category with this name already exists",
+    "uq_products_sku": "A product with this SKU already exists",
+    "uq_products_barcode": "A product with this barcode already exists",
+    "fk_products_category": "The product category changed during the operation",
+}
+
+
+class CatalogNotFound(Exception):
+    """A requested catalog record does not exist."""
+
+
+class CatalogConflict(Exception):
+    """A catalog record conflicts with existing data or business rules."""
+
+
+@contextmanager
+def catalog_write(session: Session) -> Iterator[None]:
+    """Commit atomically and translate known constraints after rollback."""
+    try:
+        with session.begin():
+            yield
+    except IntegrityError as error:
+        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+        if constraint in _conflicts:
+            raise CatalogConflict(_conflicts[constraint]) from None
+        raise
