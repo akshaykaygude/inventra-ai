@@ -3,8 +3,10 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 
 
 class Settings(BaseSettings):
@@ -15,6 +17,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     app_name: str = "Inventra AI"
@@ -22,6 +25,33 @@ class Settings(BaseSettings):
     environment: Literal["development", "testing", "production"] = "development"
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
+    database_url: SecretStr | None = None
+    database_pool_size: int = Field(default=5, ge=1)
+    database_max_overflow: int = Field(default=5, ge=0)
+    database_pool_timeout: float = Field(default=5, gt=0, le=60)
+    database_connect_timeout: int = Field(default=3, ge=2, le=60)
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+        """Accept an explicit PostgreSQL target using the psycopg driver."""
+        if value is None:
+            return None
+        try:
+            url = make_url(value.get_secret_value())
+        except (ArgumentError, ValueError):
+            raise ValueError("Invalid PostgreSQL database URL") from None
+        if url.drivername != "postgresql+psycopg" or not url.host or not url.database:
+            raise ValueError("Use postgresql+psycopg with a host and database name")
+        if url.port is not None and not 1 <= url.port <= 65535:
+            raise ValueError("Invalid PostgreSQL port")
+        ssl_modes = {
+            "disable", "allow", "prefer", "require", "verify-ca", "verify-full",
+        }
+        ssl_mode = url.query.get("sslmode", "prefer")
+        if set(url.query) - {"sslmode"} or ssl_mode not in ssl_modes:
+            raise ValueError("Only a valid sslmode query parameter is supported")
+        return value
 
     @field_validator("api_v1_prefix")
     @classmethod
