@@ -3,5 +3,8 @@
 from inventra_ai.models.admin import Admin
 from inventra_ai.models.category import Category
 from inventra_ai.models.product import Product
+from inventra_ai.models.storage_bin import StorageBin
+from inventra_ai.models.storage_zone import StorageZone
+from inventra_ai.models.warehouse import Warehouse
 
-__all__ = ["Admin", "Category", "Product"]
+__all__ = ["Admin", "Category", "Product", "StorageBin", "StorageZone", "Warehouse"]

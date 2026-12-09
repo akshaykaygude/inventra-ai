@@ -14,6 +14,7 @@ Inventra AI is an intelligent inventory management platform designed for pharmac
 - Synchronous SQLAlchemy sessions and Alembic migrations for the Admin schema.
 - Admin-only authentication with Argon2id passwords and signed bearer tokens.
 - Admin-only product and category management with SKU and barcode lookup.
+- Admin-only warehouse, storage zone, and storage bin management.
 - Validated application settings from environment variables and a local `.env` file.
 - Swagger UI, ReDoc, and an OpenAPI schema.
 - Automated tests for application startup, settings, and the health response.
@@ -44,8 +45,8 @@ Python, FastAPI, PostgreSQL, Scikit-learn, PyTorch, LangChain, LangGraph, OpenAI
 | `src/inventra_ai/core/config.py` | Validated application settings |
 | `src/inventra_ai/core/security.py` | Argon2id password hashing and JWT handling |
 | `src/inventra_ai/db/` | SQLAlchemy base, engine, and sessions |
-| `src/inventra_ai/models/`, `src/inventra_ai/services/` | Admin and catalog models and business operations |
-| `src/inventra_ai/schemas/`, `src/inventra_ai/repositories/` | Catalog schemas and SQLAlchemy queries |
+| `src/inventra_ai/models/`, `src/inventra_ai/services/` | Admin, catalog, and warehouse business operations |
+| `src/inventra_ai/schemas/`, `src/inventra_ai/repositories/` | Catalog and warehouse schemas and SQLAlchemy queries |
 | `src/inventra_ai/cli/create_admin.py` | Interactive first-Admin initialization |
 | `alembic.ini`, `migrations/` | Alembic configuration and schema migrations |
 | `tests/` | Unit tests and PostgreSQL integration tests |
@@ -285,6 +286,74 @@ include `category_id`, `brand`, `is_active`, `requires_expiry_tracking`, and
 `created_at`, and `updated_at`. Price filters compare stored selling prices.
 Currency conversion, hard deletion, stock quantities, batches, and actual
 expiry dates are outside the catalog.
+
+## Warehouse Management
+
+Warehouses contain storage zones, and zones contain bins. Warehouses store
+addresses, ISO country codes, postal codes, and optional paired coordinates.
+Zones store their operational classification and optional Celsius bounds.
+Bins can store aisle, rack, and shelf. All records store UUIDs, codes, names,
+lifecycle status, and timestamps. [Warehouse ER diagram](docs/warehouse-erd.md)
+
+Codes are uppercased and reserved within their scope, even after deactivation.
+Codes and parents are immutable in this release. A bin response derives
+`location_identifier` as `WAREHOUSE_CODE/ZONE_CODE/BIN_CODE`.
+Deactivation proceeds from bin to zone to warehouse. Reactivation proceeds
+from warehouse to zone to bin. Active children prevent parent deactivation.
+Future inventory workflows must also check for stock and pending operations.
+
+| Storage type | Meaning |
+|---|---|
+| GENERAL | General-purpose storage |
+| AMBIENT | Storage classified for ambient conditions |
+| REFRIGERATED | Refrigerated storage with configured bounds |
+| FROZEN | Frozen storage with configured bounds |
+| QUARANTINE | Stock set aside pending disposition |
+| DAMAGED | Storage for damaged goods |
+| RETURNS | Storage for returned goods |
+
+Temperature bounds must appear together and are required for refrigerated
+and frozen zones. The values describe configured requirements. Stock
+tracking, temperature measurements, and regulatory certification are outside
+this release. [Warehouse requirements](docs/requirements/warehouse-management.md)
+
+Run `python -m alembic upgrade head` before using the endpoints. Each endpoint
+requires an active Admin bearer token.
+
+| Methods | Paths under `/api/v1` |
+|---|---|
+| POST, GET | `/warehouses` |
+| GET | `/warehouses/{warehouse_id}`, `/warehouses/code/{code}` |
+| PATCH | `/warehouses/{warehouse_id}` |
+| POST, GET | `/warehouses/{warehouse_id}/zones` |
+| GET, PATCH | `/storage-zones/{zone_id}` |
+| POST, GET | `/storage-zones/{zone_id}/bins` |
+| GET, PATCH | `/storage-bins/{bin_id}` |
+| POST | Add `/activate` or `/deactivate` to the three UUID resource paths |
+
+Example creation bodies for a warehouse, zone, and bin:
+
+```json
+{"code":"WH-NASHIK-001","name":"Nashik Warehouse","address_line_1":"Main Road","city":"Nashik","country":"IN"}
+```
+
+```json
+{"code":"ZONE-A","name":"Refrigerated Zone","storage_type":"REFRIGERATED","min_temperature_c":"2.00","max_temperature_c":"8.00"}
+```
+
+```json
+{"code":"BIN-001","name":"Bin 1","aisle":"A","rack":"01","shelf":"02"}
+```
+
+Listings support literal, case-insensitive search, active status, and
+`page`, `page_size`, `sort_by`, and `sort_order`. Sort by `code`, `name`,
+`created_at`, or `updated_at`. Page size defaults to 20 and is capped at 100.
+Warehouses also filter by `city`, `state`, and `country`. Zones filter by
+`storage_type`. Bins filter by `aisle`, `rack`, and `shelf`.
+
+- `GET /api/v1/warehouses?search=nashik&country=IN&page=1&page_size=10`
+- `GET /api/v1/warehouses/{warehouse_id}/zones?storage_type=REFRIGERATED&is_active=true`
+- `GET /api/v1/storage-zones/{zone_id}/bins?aisle=A&sort_by=code&sort_order=desc`
 
 ## Lint and Test
 
