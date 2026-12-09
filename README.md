@@ -13,6 +13,7 @@ Inventra AI is an intelligent inventory management platform designed for pharmac
 - PostgreSQL readiness endpoint at `GET /api/v1/health/ready`.
 - Synchronous SQLAlchemy sessions and Alembic migrations for the Admin schema.
 - Admin-only authentication with Argon2id passwords and signed bearer tokens.
+- Admin-only product and category management with SKU and barcode lookup.
 - Validated application settings from environment variables and a local `.env` file.
 - Swagger UI, ReDoc, and an OpenAPI schema.
 - Automated tests for application startup, settings, and the health response.
@@ -38,14 +39,15 @@ Python, FastAPI, PostgreSQL, Scikit-learn, PyTorch, LangChain, LangGraph, OpenAI
 | Path | Description |
 |---|---|
 | `src/inventra_ai/main.py` | FastAPI application factory and Uvicorn entry point |
-| `src/inventra_ai/api/v1/` | Versioned router, health, login, and profile endpoints |
+| `src/inventra_ai/api/v1/` | Versioned health, authentication, and catalog endpoints |
 | `src/inventra_ai/api/auth.py` | Reusable Admin authorization dependencies |
 | `src/inventra_ai/core/config.py` | Validated application settings |
 | `src/inventra_ai/core/security.py` | Argon2id password hashing and JWT handling |
 | `src/inventra_ai/db/` | SQLAlchemy base, engine, and sessions |
-| `src/inventra_ai/models/`, `src/inventra_ai/services/` | Admin model, lookup, and provisioning |
+| `src/inventra_ai/models/`, `src/inventra_ai/services/` | Admin and catalog models and business operations |
+| `src/inventra_ai/schemas/`, `src/inventra_ai/repositories/` | Catalog schemas and SQLAlchemy queries |
 | `src/inventra_ai/cli/create_admin.py` | Interactive first-Admin initialization |
-| `alembic.ini`, `migrations/` | Alembic configuration, baseline, and Admin schema |
+| `alembic.ini`, `migrations/` | Alembic configuration and schema migrations |
 | `tests/` | Unit tests and PostgreSQL integration tests |
 | `docs/` | Project documentation |
 | `configs/` | Project configuration directory |
@@ -150,7 +152,7 @@ explicitly. The dependency rolls back on exceptions and closes the session
 after use.
 
 Run Alembic from the repository root with the development database URL set.
-The initial revision records the baseline. The next revision creates `admins`.
+The migrations create the baseline, `admins`, and the product catalog.
 
 ```powershell
 python -m alembic upgrade head
@@ -218,6 +220,71 @@ and disable debug mode outside local development. Rate limiting, password
 reset, MFA, and per-token revocation are required considerations before
 production deployment. Refresh tokens and public registration are outside
 the current scope.
+
+## Product and Category Management
+
+All catalog endpoints require an active Admin bearer token. Run
+`python -m alembic upgrade head` before using them.
+
+The `categories` table stores a UUID, case-insensitively unique name,
+description, active flag, and timestamps. Each `products` row references one
+category and stores a UUID, name, SKU, optional barcode, description, brand,
+unit, cost and selling prices, currency, expiry tracking preference, active
+flag, and timestamps. PostgreSQL enforces SKU and barcode uniqueness and
+restricts deletion of referenced categories. [ER diagram](docs/product-catalog-erd.md)
+
+SKUs are normalized to uppercase. Barcodes preserve leading zeros. Prices
+use `NUMERIC(14,2)`. Send decimal strings or whole numbers. Responses contain
+price strings with two decimal places. Selling below cost is supported.
+
+An active product requires an active category, and categories with active
+products cannot be deactivated. Activation and deactivation are idempotent.
+PATCH preserves omitted fields and allows null only for optional values.
+[Catalog requirements](docs/requirements/product-catalog.md)
+
+| Method | Path under `/api/v1` | Operation |
+|---|---|---|
+| POST, GET | `/categories` | Create or list categories |
+| GET, PATCH | `/categories/{category_id}` | Read or update a category |
+| POST | `/categories/{category_id}/activate`, `/categories/{category_id}/deactivate` | Set category status |
+| POST, GET | `/products` | Create or list products |
+| GET, PATCH | `/products/{product_id}` | Read or update a product |
+| GET | `/products/sku/{sku}`, `/products/barcode/{barcode}` | Find a product by code |
+| POST | `/products/{product_id}/activate`, `/products/{product_id}/deactivate` | Set product status |
+
+Example category and product bodies:
+
+```json
+{"name": "Pharmacy Supplies", "description": "Store catalog items"}
+```
+
+```json
+{
+  "category_id": "018fc700-28e7-7c2a-a6cb-81c061586920",
+  "name": "Sample Item",
+  "sku": "sample-001",
+  "barcode": "0012345678",
+  "unit_of_measure": "box",
+  "cost_price": "125.00",
+  "selling_price": "120.50",
+  "currency": "INR",
+  "requires_expiry_tracking": true
+}
+```
+
+Use the UUID returned by category creation in the product body. Listings
+return `items`, `total`, `page`, `page_size`, and `total_pages`. The default
+page size is 20 and the maximum is 100.
+
+- `GET /api/v1/categories?search=pharmacy&is_active=true&page=1&page_size=10`
+- `GET /api/v1/products?search=sample&min_price=100.00&sort_by=selling_price&sort_order=desc&page=1`
+
+Product searches include name, SKU, barcode and brand. Product filters also
+include `category_id`, `brand`, `is_active`, `requires_expiry_tracking`, and
+`max_price`. Sort fields are `name`, `sku`, `cost_price`, `selling_price`,
+`created_at`, and `updated_at`. Price filters compare stored selling prices.
+Currency conversion, hard deletion, stock quantities, batches, and actual
+expiry dates are outside the catalog.
 
 ## Lint and Test
 

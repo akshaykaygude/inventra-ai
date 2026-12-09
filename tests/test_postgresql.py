@@ -46,6 +46,26 @@ def test_alembic_revision_round_trip(
         command.check(alembic_config)
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
+                "20261209_0003",
+            )
+            assert set(inspect(connection).get_table_names()) == {
+                "alembic_version",
+                "admins",
+                "categories",
+                "products",
+            }
+            database = inspect(connection)
+            indexes = {
+                index["name"]: index for index in database.get_indexes("categories")
+            }
+            assert indexes["uq_categories_name_ci"]["unique"]
+            assert database.get_foreign_keys("products")[0]["options"]["ondelete"] == (
+                "RESTRICT"
+            )
+
+        command.downgrade(alembic_config, "20261209_0002")
+        with postgres_engine.connect() as connection:
+            assert MigrationContext.configure(connection).get_current_heads() == (
                 "20261209_0002",
             )
             assert set(inspect(connection).get_table_names()) == {
@@ -63,9 +83,10 @@ def test_alembic_revision_round_trip(
         command.upgrade(alembic_config, "head")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261209_0002",
+                "20261209_0003",
             )
             assert inspect(connection).has_table("admins")
+            assert inspect(connection).has_table("products")
     finally:
         command.downgrade(alembic_config, "base")
     with postgres_engine.connect() as connection:
