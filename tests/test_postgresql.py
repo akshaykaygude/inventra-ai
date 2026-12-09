@@ -46,13 +46,16 @@ def test_alembic_revision_round_trip(
         command.check(alembic_config)
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261209_0003",
+                "20261209_0004",
             )
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version",
                 "admins",
                 "categories",
                 "products",
+                "warehouses",
+                "storage_zones",
+                "storage_bins",
             }
             database = inspect(connection)
             indexes = {
@@ -62,6 +65,29 @@ def test_alembic_revision_round_trip(
             assert database.get_foreign_keys("products")[0]["options"]["ondelete"] == (
                 "RESTRICT"
             )
+            for table, scope, target in (
+                ("storage_zones", "warehouse_id", "warehouses"),
+                ("storage_bins", "zone_id", "storage_zones"),
+            ):
+                foreign_key = database.get_foreign_keys(table)[0]
+                assert foreign_key["referred_table"] == target
+                assert foreign_key["options"]["ondelete"] == "RESTRICT"
+                assert [scope, "code"] in [
+                    entry["column_names"]
+                    for entry in database.get_unique_constraints(table)
+                ]
+
+        command.downgrade(alembic_config, "20261209_0003")
+        with postgres_engine.connect() as connection:
+            assert MigrationContext.configure(connection).get_current_heads() == (
+                "20261209_0003",
+            )
+            assert set(inspect(connection).get_table_names()) == {
+                "alembic_version",
+                "admins",
+                "categories",
+                "products",
+            }
 
         command.downgrade(alembic_config, "20261209_0002")
         with postgres_engine.connect() as connection:
@@ -83,10 +109,11 @@ def test_alembic_revision_round_trip(
         command.upgrade(alembic_config, "head")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261209_0003",
+                "20261209_0004",
             )
             assert inspect(connection).has_table("admins")
             assert inspect(connection).has_table("products")
+            assert inspect(connection).has_table("storage_bins")
     finally:
         command.downgrade(alembic_config, "base")
     with postgres_engine.connect() as connection:

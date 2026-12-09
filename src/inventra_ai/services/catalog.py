@@ -11,6 +11,11 @@ _conflicts = {
     "uq_products_sku": "A product with this SKU already exists",
     "uq_products_barcode": "A product with this barcode already exists",
     "fk_products_category": "The product category changed during the operation",
+    "uq_warehouses_code": "A warehouse with this code already exists",
+    "uq_storage_zones_warehouse_code": "A zone with this code already exists here",
+    "uq_storage_bins_zone_code": "This zone already has a bin with this code",
+    "fk_storage_zones_warehouse": "The warehouse changed during the operation",
+    "fk_storage_bins_zone": "The storage zone changed during the operation",
 }
 
 
