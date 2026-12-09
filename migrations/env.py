@@ -3,6 +3,7 @@
 from alembic import context
 from sqlalchemy.exc import SQLAlchemyError
 
+from inventra_ai import models  # noqa: F401 - register model metadata for Alembic
 from inventra_ai.core.config import Settings
 from inventra_ai.db.base import Base
 from inventra_ai.db.session import DatabaseUnavailable, create_db_engine
