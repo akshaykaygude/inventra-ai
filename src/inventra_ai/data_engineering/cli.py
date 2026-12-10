@@ -91,6 +91,7 @@ def _write_synthetic(sim, config):
                     "provenance": sim.provenance,
                     "records": sim.records,
                     "fictional_customer_ids": sim.customer_ids,
+                    "injected_anomaly_movement_ids": sorted(sim.anomalies),
                     "fictional_order_customer_links": {
                         str(key): value for key, value in sim.sales_customers.items()
                     },

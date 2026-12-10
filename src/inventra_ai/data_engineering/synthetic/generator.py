@@ -286,7 +286,7 @@ def _delivery(
         sequence + 1,
     )
     header.update(status=after, updated_at=instant(day, 10))
-    if (index + sequence) % 17 == 0:
+    if (index == 0 and not sim.anomalies) or (index + sequence) % 17 == 0:
         _, stock[batch] = sim.movement(
             product,
             bin_id,

@@ -152,7 +152,7 @@ def test_published_datasets_are_reproducible_and_censored(tmp_path, fictional):
                     for target in manifest["target_columns"]:
                         assert rows.loc[rows.target_censored, target].isna().all()
                 if manifest["dataset_name"] == "inventory_anomaly":
-                    assert int(rows.anomaly_label.sum()) == len(sim.anomalies)
+                    assert int(rows.anomaly_label.sum()) == len(sim.anomalies) > 0
             damaged = folder / "demand_forecasting.parquet"
             damaged.write_bytes(damaged.read_bytes() + b"unexpected")
             with pytest.raises(ValueError):
