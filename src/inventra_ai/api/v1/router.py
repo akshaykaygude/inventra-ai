@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from inventra_ai.api.v1.analytics import router as analytics_router
 from inventra_ai.api.v1.auth import router as auth_router
 from inventra_ai.api.v1.batches import router as batches_router
 from inventra_ai.api.v1.categories import router as categories_router
@@ -44,3 +45,4 @@ router.include_router(purchase_orders_router)
 router.include_router(sales_orders_router)
 router.include_router(order_reports_router)
 router.include_router(data_engineering_router)
+router.include_router(analytics_router)

@@ -725,6 +725,30 @@ it.
 [Leakage prevention](docs/data-leakage-prevention.md) ·
 [Runbook](docs/data-pipeline-runbook.md)
 
+## Data Analytics and Business Intelligence
+
+The active-Admin API under `/api/v1/analytics` reads the DEV-018 analytics
+publication. Set `source_type=OPERATIONAL` or `source_type=SYNTHETIC` for
+every request. The dashboard includes business KPIs, trends, stock and expiry
+exposure, supplier performance, segmentation, and publication freshness.
+Dedicated endpoints provide filters, paginated rows, Plotly specifications,
+verified dataset exploration, and CSV or Excel exports.
+
+```powershell
+python -m inventra_ai.analytics.cli dashboard --source SYNTHETIC --from 2025-01-01 --to 2025-03-06
+```
+
+Use `INVENTRA_ANALYTICS_CONFIG` for a server-controlled configuration file.
+The example in `configs/analytics/example.toml` shows reporting bounds,
+classification thresholds, and the artifact root shared with DEV-018.
+
+[Requirements](docs/requirements/data-analytics.md) ·
+[Architecture](docs/analytics-architecture.md) ·
+[Metric catalog](docs/analytics-metric-catalog.md) ·
+[API guide](docs/analytics-api-guide.md) ·
+[ABC-XYZ method](docs/abc-xyz-analysis.md) ·
+[Reporting guide](docs/analytics-reporting-guide.md)
+
 ## Lint and Test
 
 ```powershell
