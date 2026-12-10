@@ -7,6 +7,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 _conflicts = {
+    "uq_suppliers_code": "A supplier with this code already exists",
+    "uq_supplier_contacts_active_primary": "A primary contact already exists",
+    "uq_supplier_products_pair": "This supplier already has a mapping to the product",
+    "uq_supplier_products_active_preferred": "A preferred supplier already exists",
+    "fk_supplier_contacts_supplier": "The supplier changed during the operation",
+    "fk_supplier_products_supplier": "The supplier changed during the operation",
+    "fk_supplier_products_product": "The product changed during the operation",
     "uq_categories_name_ci": "A category with this name already exists",
     "uq_products_sku": "A product with this SKU already exists",
     "uq_products_barcode": "A product with this barcode already exists",
