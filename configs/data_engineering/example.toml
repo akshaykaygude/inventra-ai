@@ -1,0 +1,9 @@
+# These limits cap the materialized Pandas input and snapshot output.
+chunk_size = 2000
+max_rows = 1000000
+overlap_hours = 48
+coverage_warning_days = 30
+freshness_warning_days = 7
+artifact_root = "data"
+train_fraction = 0.70
+validation_fraction = 0.15

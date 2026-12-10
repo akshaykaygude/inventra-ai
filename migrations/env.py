@@ -5,8 +5,15 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from inventra_ai import models  # noqa: F401 - register model metadata for Alembic
 from inventra_ai.core.config import Settings
+from inventra_ai.data_engineering.contracts import analytics  # noqa: F401
 from inventra_ai.db.base import Base
 from inventra_ai.db.session import DatabaseUnavailable, create_db_engine
+
+
+def include_name(name, type_, parent_names):
+    if type_ == "schema":
+        return name in (None, "analytics")
+    return True
 
 
 def run_migrations() -> None:
@@ -23,7 +30,12 @@ def run_migrations() -> None:
     engine = create_db_engine(settings)
     try:
         with engine.connect() as connection:
-            context.configure(connection=connection, target_metadata=Base.metadata)
+            context.configure(
+                connection=connection,
+                target_metadata=Base.metadata,
+                include_schemas=True,
+                include_name=include_name,
+            )
             with context.begin_transaction():
                 context.run_migrations()
     except SQLAlchemyError:
