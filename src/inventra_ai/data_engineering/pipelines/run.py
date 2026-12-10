@@ -46,6 +46,10 @@ class PipelineFailed(RuntimeError):
     """Safe API and CLI failure message with a persisted run ID."""
 
 
+class SourceIdentityChanged(RuntimeError):
+    """A different source requires a full refresh."""
+
+
 def _quality(connection, quality, run_id):
     if quality.checks:
         connection.execute(
@@ -134,6 +138,8 @@ def _record(message, **detail):
 
 
 def _reason(error):
+    if isinstance(error, SourceIdentityChanged):
+        return "SOURCE_IDENTITY_CHANGED"
     if isinstance(error, QualityFailure):
         return "CRITICAL_QUALITY_FAILURE"
     if isinstance(error, RowLimitExceeded):
@@ -250,7 +256,7 @@ def run(
                         last and last["source_identity"] != fingerprint
                     )
                     if incremental and source_changed:
-                        raise QualityFailure("SOURCE_IDENTITY_CHANGED")
+                        raise SourceIdentityChanged
                     old = _cursors(connection, source_type) if incremental else {}
                     sim = (
                         generate(profile, config.max_rows)
