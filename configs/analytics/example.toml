@@ -1,0 +1,14 @@
+default_days = 30
+max_days = 366
+abc_a = 0.80
+abc_b = 0.95
+xyz_x = 0.50
+xyz_y = 1.00
+slow_days = 30
+dead_days = 90
+min_samples = 7
+max_export_rows = 10000
+max_chart_points = 500
+freshness_days = 2
+query_timeout_ms = 10000
+artifact_root = "data"
