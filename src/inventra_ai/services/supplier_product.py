@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from inventra_ai.models import Product, Supplier, SupplierProduct
 from inventra_ai.repositories import supplier_product as repository
+from inventra_ai.repositories.orders import PURCHASE, has_open
 from inventra_ai.repositories.procurement import update
 from inventra_ai.schemas.supplier_product import (
     SupplierProductCreate,
@@ -93,6 +94,14 @@ def update_mapping(
         record = get_mapping(session, mapping_id, lock=True)
         changes = data.model_dump(exclude_unset=True)
         active = changes.get("is_active", record.is_active)
+        if (
+            record.is_active
+            and not active
+            and has_open(session, PURCHASE, mapping_id=mapping_id)
+        ):
+            raise CatalogConflict(
+                "Resolve open purchase orders using this mapping first"
+            )
         if not active and "is_active" in changes:
             changes.setdefault("is_preferred", False)
         preferred = changes.get("is_preferred", record.is_preferred)

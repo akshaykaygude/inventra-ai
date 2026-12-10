@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from inventra_ai.models import Supplier
 from inventra_ai.repositories import supplier as repository
 from inventra_ai.repositories import supplier_contact, supplier_product
+from inventra_ai.repositories.orders import PURCHASE, has_open
 from inventra_ai.repositories.procurement import update
 from inventra_ai.schemas.supplier import (
     SupplierCreate,
@@ -56,6 +57,10 @@ def update_supplier(
             changes.get("country", record.country), changes.get("gstin", record.gstin)
         )
         if changes.get("is_active") is False and record.is_active:
+            if has_open(session, PURCHASE, party_id=supplier_id):
+                raise CatalogConflict(
+                    "Resolve the supplier's open purchase orders first"
+                )
             if supplier_contact.has_active(
                 session, supplier_id
             ) or supplier_product.has_active(session, supplier_id=supplier_id):

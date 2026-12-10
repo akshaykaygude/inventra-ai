@@ -5,11 +5,15 @@ from fastapi import APIRouter
 from inventra_ai.api.v1.auth import router as auth_router
 from inventra_ai.api.v1.batches import router as batches_router
 from inventra_ai.api.v1.categories import router as categories_router
+from inventra_ai.api.v1.customers import router as customers_router
 from inventra_ai.api.v1.expiry import router as expiry_router
 from inventra_ai.api.v1.health import router as health_router
 from inventra_ai.api.v1.inventory import router as inventory_router
+from inventra_ai.api.v1.order_reports import router as order_reports_router
 from inventra_ai.api.v1.products import router as products_router
+from inventra_ai.api.v1.purchase_orders import router as purchase_orders_router
 from inventra_ai.api.v1.reorder_policies import router as reorder_policies_router
+from inventra_ai.api.v1.sales_orders import router as sales_orders_router
 from inventra_ai.api.v1.stock_transactions import router as stock_transactions_router
 from inventra_ai.api.v1.storage_bins import router as storage_bins_router
 from inventra_ai.api.v1.storage_zones import router as storage_zones_router
@@ -34,3 +38,7 @@ router.include_router(expiry_router)
 router.include_router(inventory_router)
 router.include_router(stock_transactions_router)
 router.include_router(reorder_policies_router)
+router.include_router(customers_router)
+router.include_router(purchase_orders_router)
+router.include_router(sales_orders_router)
+router.include_router(order_reports_router)

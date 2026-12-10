@@ -8,6 +8,7 @@ from inventra_ai.models import Warehouse
 from inventra_ai.repositories import inventory_balance
 from inventra_ai.repositories import warehouse as repository
 from inventra_ai.repositories.location import update
+from inventra_ai.repositories.orders import product_or_warehouse_has_open
 from inventra_ai.schemas.warehouse import (
     WarehouseCreate,
     WarehouseResponse,
@@ -41,6 +42,14 @@ def update_warehouse(
 ) -> WarehouseResponse:
     with catalog_write(session):
         warehouse = get_warehouse(session, warehouse_id, lock=True)
+        if (
+            data.is_active is False
+            and warehouse.is_active
+            and product_or_warehouse_has_open(session, warehouse_id=warehouse_id)
+        ):
+            raise CatalogConflict(
+                "Resolve the warehouse's open orders before deactivation"
+            )
         if (
             data.is_active is False
             and warehouse.is_active

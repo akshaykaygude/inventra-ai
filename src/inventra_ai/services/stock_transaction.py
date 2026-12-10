@@ -7,6 +7,7 @@ from decimal import Decimal
 from hashlib import sha256
 from uuid import UUID
 
+from pydantic import BaseModel
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -46,7 +47,7 @@ from inventra_ai.services.storage_zone import get_zone
 from inventra_ai.services.warehouse import get_warehouse
 
 
-def request_fingerprint(data: StockRequest) -> str:
+def request_fingerprint(data: BaseModel) -> str:
     payload = json.dumps(
         data.model_dump(mode="json"), sort_keys=True, separators=(",", ":")
     )
@@ -288,6 +289,33 @@ def _apply(
         _single_bin(posting, data, transaction.transaction_type, batch, blocked)
 
 
+def post_in_transaction(
+    session: Session,
+    admin_id: UUID,
+    kind: StockType,
+    key: str,
+    data: StockRequest,
+    as_of: date,
+) -> tuple[StockTransaction, bool]:
+    """Post under the caller's transaction, without committing or retrying."""
+    if not session.in_transaction():
+        raise RuntimeError("Stock posting requires a transaction")
+    fingerprint = request_fingerprint(data)
+    transaction, created = transactions.claim(
+        session,
+        admin_id,
+        kind,
+        key,
+        fingerprint,
+        data,
+    )
+    if not created and transaction.request_fingerprint != fingerprint:
+        raise CatalogConflict("Idempotency key already used with a different request")
+    if created:
+        _apply(session, transaction, data, as_of)
+    return transaction, created
+
+
 def post(
     session: Session,
     admin_id: UUID,
@@ -296,24 +324,17 @@ def post(
     data: StockRequest,
     as_of: date,
 ) -> tuple[StockTransactionResponse, bool]:
-    fingerprint = request_fingerprint(data)
     for attempt in range(3):
         try:
             with catalog_write(session):
-                transaction, created = transactions.claim(
+                transaction, created = post_in_transaction(
                     session,
                     admin_id,
                     kind,
                     key,
-                    fingerprint,
                     data,
+                    as_of,
                 )
-                if not created and transaction.request_fingerprint != fingerprint:
-                    raise CatalogConflict(
-                        "Idempotency key already used with a different request"
-                    )
-                if created:
-                    _apply(session, transaction, data, as_of)
                 return StockTransactionResponse.model_validate(transaction), created
         except DBAPIError as error:
             if attempt == 2 or getattr(error.orig, "sqlstate", None) not in {

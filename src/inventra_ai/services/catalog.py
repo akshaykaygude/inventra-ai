@@ -7,6 +7,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 _conflicts = {
+    "uq_customer_code": "A customer with this code already exists",
+    "uq_purchase_item_product": "This product is already on the purchase order",
+    "uq_sales_item_product": "This product is already on the sales order",
     "uq_reorder_policy_scope": "This product already has a policy in this warehouse",
     "uq_product_batches_number": "This product already has a batch with this number",
     "fk_product_batches_product": "The product changed during the operation",

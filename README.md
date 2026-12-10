@@ -18,6 +18,7 @@ Inventra AI is an intelligent inventory management platform designed for pharmac
 - Admin-only supplier, contact, and supplier-product management.
 - Admin-only batch traceability, expiry policies, reporting, and FEFO ordering.
 - Admin-only physical inventory, immutable stock posting, and reorder reporting.
+- Admin-only customer, purchase order, goods receipt, sales order, and dispatch management.
 - Validated application settings from environment variables and a local `.env` file.
 - Swagger UI, ReDoc, and an OpenAPI schema.
 - Automated tests for application startup, settings, and the health response.
@@ -587,6 +588,87 @@ Listings default to 20 results per page and accept up to 100.
 Run `python -m alembic upgrade head` to apply revision `20261210_0007`. Test
 downgrades only against the dedicated disposable PostgreSQL database.
 [Inventory requirements](docs/requirements/inventory-stock-management.md)
+
+## Purchase and Sales Management
+
+Customer codes are normalized and immutable. Customer records store business
+contact details, and GSTIN checks are structural. Create a draft purchase order
+with a supplier and warehouse, or a draft sales order with a customer and
+warehouse. Add, edit, or remove draft items. Confirmation validates active
+resources, compatible currency, and minimum supplier quantities where applicable.
+Default prices and units are captured at confirmation. Explicit unit-price
+overrides remain in effect. Line totals round half up to two decimal places,
+and order totals sum rounded line totals.
+
+Confirmation leaves physical stock unchanged. Post a goods receipt to increase
+stock, or a sales dispatch to decrease eligible stock using FEFO or receipt-based
+FIFO. A receipt can split one purchase item across batches and bins in the order
+warehouse. For a new batch include its number, and include manufacturing and
+expiry dates when known and required. Dispatch lines link to the stock ledger
+for actual batch and bin traceability. Any failure rolls back the entire
+document, stock effects, and order event. [Order ERD](docs/purchase-sales-erd.md)
+
+Cancel only before any receipt or dispatch. Close a partially completed order
+with a reason to cancel its remainder. Received, fulfilled, closed, and cancelled
+orders are terminal. Posted history and events are append-only. Receipt and
+dispatch POSTs require an `Idempotency-Key` scoped to the acting Admin and
+operation. New posts return 201, equivalent replays return the original
+document with 200, and conflicting keys return 409.
+[Procurement workflow](docs/procurement-workflow.md) · [Sales fulfillment workflow](docs/sales-fulfillment-workflow.md)
+
+All routes use `/api/v1` and require an active Admin.
+
+| Methods | Paths |
+| --- | --- |
+| POST, GET | `/customers`, `/purchase-orders`, `/sales-orders` |
+| GET, PATCH | `/customers/{customer_id}`, `/purchase-orders/{order_id}`, `/sales-orders/{order_id}` |
+| GET | `/customers/code/{code}` |
+| POST | `/customers/{customer_id}/activate`, `/customers/{customer_id}/deactivate` |
+| POST | `/purchase-orders/{order_id}/items`, `/sales-orders/{order_id}/items` |
+| PATCH, DELETE | `/purchase-orders/{order_id}/items/{item_id}`, `/sales-orders/{order_id}/items/{item_id}` |
+| POST | `/purchase-orders/{order_id}/confirm`, `/purchase-orders/{order_id}/cancel`, `/purchase-orders/{order_id}/close` |
+| POST | `/sales-orders/{order_id}/confirm`, `/sales-orders/{order_id}/cancel`, `/sales-orders/{order_id}/close` |
+| GET | `/purchase-orders/{order_id}/events`, `/sales-orders/{order_id}/events` |
+| POST, GET | `/purchase-orders/{order_id}/receipts`, `/sales-orders/{order_id}/dispatches` |
+| GET | `/goods-receipts`, `/goods-receipts/{receipt_id}`, `/sales-dispatches`, `/sales-dispatches/{dispatch_id}` |
+| GET | `/reports/procurement/summary`, `/reports/procurement/supplier-performance`, `/reports/procurement/open-orders` |
+| GET | `/reports/sales/summary`, `/reports/sales/product-performance`, `/reports/sales/daily-demand`, `/reports/sales/open-orders` |
+
+Example receipt and dispatch bodies. Replace the sample UUIDs with existing IDs
+and send a new `Idempotency-Key` header for each intended post.
+
+```json
+{"items":[{"purchase_order_item_id":"00000000-0000-0000-0000-000000000001","storage_bin_id":"00000000-0000-0000-0000-000000000002","received_quantity":"60","new_batch":{"batch_number":"LOT-01","expiry_date":"2028-01-10"}}]}
+```
+
+```json
+{"items":[{"sales_order_item_id":"00000000-0000-0000-0000-000000000003","dispatched_quantity":"20"}]}
+```
+
+Summaries and open-order reports filter by recorded order date. Summaries
+include the matching statuses, including drafts and cancelled orders unless
+filtered. Ordered quantity is the line quantity, and posted quantity is actual
+receipt or dispatch quantity. Outstanding quantity counts only open confirmed
+or partially completed lines. Product completion rates divide posted quantity
+by ordered quantity within each product, unit, and currency group. Currency
+totals sum rounded line values. Gross fulfilled sales value uses cumulative
+dispatched quantities and confirmed prices.
+
+Supplier performance filters by receipt business date. Each posted receipt
+counts once, including partial deliveries. Lead time is days from confirmation
+to receipt. The on-time denominator includes only receipts with an expected date.
+Daily sales demand groups originally ordered quantities on the confirmation
+business date and excludes cancelled orders. Use the posted quantity and value
+in sales summaries to see actual fulfillment.
+
+- `GET /api/v1/reports/procurement/open-orders?currency=INR&page=1&page_size=20`
+- `GET /api/v1/reports/sales/daily-demand?date_from=2026-01-01&date_to=2026-12-31`
+
+Run `python -m alembic upgrade head` to apply revision `20261210_0008`. Use the
+dedicated disposable database for downgrade tests. These workflows exclude
+payments, taxes, invoices, reservations, backorders, returns, financial
+accounting, automatic procurement, and pharmaceutical dispensing.
+[Purchase and sales requirements](docs/requirements/purchase-sales-management.md)
 
 ## Lint and Test
 
