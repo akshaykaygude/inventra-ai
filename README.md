@@ -17,6 +17,7 @@ Inventra AI is an intelligent inventory management platform designed for pharmac
 - Admin-only warehouse, storage zone, and storage bin management.
 - Admin-only supplier, contact, and supplier-product management.
 - Admin-only batch traceability, expiry policies, reporting, and FEFO ordering.
+- Admin-only physical inventory, immutable stock posting, and reorder reporting.
 - Validated application settings from environment variables and a local `.env` file.
 - Swagger UI, ReDoc, and an OpenAPI schema.
 - Automated tests for application startup, settings, and the health response.
@@ -510,6 +511,82 @@ remain available.
 Run `python -m alembic upgrade head` against the configured database.
 Revision `20261210_0006` adds the batch, audit, and policy tables. Test
 downgrades only on the dedicated disposable PostgreSQL database.
+
+## Inventory and Stock Transactions
+
+`inventory_balances` tracks physical quantities by product, optional batch, and
+storage bin. Quantities use the catalog unit. Countable units require whole
+quantities, and metric weight and volume units support three decimal places.
+Products that require expiry tracking must use a batch. Zero-quantity balances
+remain available for ledger reconciliation.
+
+`stock_transactions` records each Admin posting, and `stock_movements` records
+each balance change with its before and after quantity. Receipts and positive
+adjustments create `stock_receipt_layers`. Transfers post equal OUT and IN
+movements and preserve original receipt chronology. Every change in a post is
+atomic. To correct a posting, create a compensating adjustment with a reason.
+[Inventory ERD](docs/inventory-erd.md)
+
+Normal issues can target a bin and batch or allocate automatically within a
+warehouse. FEFO uses batch expiry ordering for expiry-tracked products. FIFO
+uses original receipt times for other products, including receipts subsequently
+transferred. Preview is read-only. Posting revalidates eligibility under locks.
+Normal operations exclude expired or blocked batches and quarantine, damaged,
+and returns zones. Controlled operations and lock ordering are documented in
+the transaction workflow. [Posting workflow](docs/inventory-transaction-workflow.md)
+
+Each posting needs a reason and an `Idempotency-Key` header. The scope is the
+acting Admin and posting operation. New posts return HTTP 201. An equivalent
+successful replay returns the original transaction with HTTP 200. Reusing the
+key with a different payload returns HTTP 409. The server assigns timestamps
+and Admin attribution.
+
+`reorder_policies` stores manual product and warehouse thresholds. Low stock
+means eligible quantity at or below the reorder point. Configured policies
+include zero-stock products, even without balance rows. Summary rows group by
+product, unit, and warehouse. Expiry exposure reports expired, critical,
+near-expiry, and blocked quantities. Blocked quantity includes expired stock
+and stock in restricted storage. Quarantine and recall affect eligibility
+without removing physical stock. Physical balances provide no pharmaceutical
+safety assurance. Stock reservations, valuation, automated procurement,
+dispensing, and disposal are outside scope.
+
+All routes below use `/api/v1` and require an active Admin bearer token.
+
+| Method | Paths |
+| --- | --- |
+| GET | `/inventory/balances`, `/inventory/balances/{balance_id}`, `/inventory/products/{product_id}`, `/inventory/warehouses/{warehouse_id}`, `/inventory/batches/{batch_id}` |
+| GET | `/inventory/summary`, `/inventory/low-stock`, `/inventory/expiry-exposure` |
+| POST | `/inventory/allocation-preview` |
+| POST | `/stock-transactions/in`, `/stock-transactions/out`, `/stock-transactions/transfer`, `/stock-transactions/adjustment` |
+| GET | `/stock-transactions`, `/stock-transactions/{transaction_id}`, `/stock-transactions/{transaction_id}/movements`, `/stock-movements` |
+| POST, GET | `/reorder-policies` |
+| GET, PATCH | `/reorder-policies/{policy_id}` |
+| POST | `/reorder-policies/{policy_id}/activate`, `/reorder-policies/{policy_id}/deactivate` |
+
+Example receipt body for `POST /api/v1/stock-transactions/in` with
+`Idempotency-Key: demo-receipt-01`. Replace the example UUIDs with existing IDs.
+
+```json
+{"product_id":"00000000-0000-0000-0000-000000000001","batch_id":"00000000-0000-0000-0000-000000000002","storage_bin_id":"00000000-0000-0000-0000-000000000003","quantity":"100","reason":"Recorded receipt of fictional stock"}
+```
+
+Example automatic issue body for `POST /api/v1/stock-transactions/out`.
+Use `product_id`, `warehouse_id`, and `quantity` for allocation preview.
+
+```json
+{"product_id":"00000000-0000-0000-0000-000000000001","warehouse_id":"00000000-0000-0000-0000-000000000004","quantity":"25","reason":"Recorded stock issue"}
+```
+
+Listings default to 20 results per page and accept up to 100.
+
+- `GET /api/v1/inventory/balances?search=lot&page=1&page_size=20&sort_by=quantity_on_hand`
+- `GET /api/v1/inventory/expiry-exposure?positive_only=true`
+- `GET /api/v1/stock-movements?movement_direction=OUT&page_size=20`
+
+Run `python -m alembic upgrade head` to apply revision `20261210_0007`. Test
+downgrades only against the dedicated disposable PostgreSQL database.
+[Inventory requirements](docs/requirements/inventory-stock-management.md)
 
 ## Lint and Test
 

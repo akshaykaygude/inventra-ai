@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from inventra_ai.models import StorageZone, Warehouse
+from inventra_ai.repositories import inventory_balance
 from inventra_ai.repositories import storage_zone as repository
 from inventra_ai.repositories.location import update
 from inventra_ai.schemas.storage_zone import (
@@ -53,6 +54,14 @@ def update_zone(
     with catalog_write(session):
         warehouse, zone = lock_zone_lineage(session, zone_id)
         active = zone.is_active if data.is_active is None else data.is_active
+        if (
+            zone.is_active
+            and not active
+            and inventory_balance.has_stock(session, zone_id=zone_id)
+        ):
+            raise CatalogConflict(
+                "Resolve physical stock before deactivating this zone"
+            )
         if active and not warehouse.is_active:
             raise CatalogConflict("An active zone requires an active warehouse")
         if (

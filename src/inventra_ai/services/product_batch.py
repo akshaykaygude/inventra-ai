@@ -9,7 +9,11 @@ from inventra_ai.db.session import DatabaseUnavailable
 from inventra_ai.models import BatchLifecycleEvent, Product, ProductBatch
 from inventra_ai.models.batch_lifecycle_event import BatchEventType
 from inventra_ai.models.product_batch import BatchStatus
-from inventra_ai.repositories import batch_lifecycle_event, supplier_product
+from inventra_ai.repositories import (
+    batch_lifecycle_event,
+    inventory_balance,
+    supplier_product,
+)
 from inventra_ai.repositories import product_batch as repository
 from inventra_ai.repositories.procurement import update
 from inventra_ai.schemas.product_batch import (
@@ -242,6 +246,10 @@ def transition_batch(
             raise CatalogConflict(
                 f"Cannot change batch status from {previous} to {target}"
             )
+        if target == BatchStatus.ARCHIVED and inventory_balance.has_stock(
+            session, batch_id=batch_id
+        ):
+            raise CatalogConflict("Resolve physical stock before archiving this batch")
         if target == BatchStatus.ACTIVE:
             if not product.is_active:
                 raise CatalogConflict("An active batch requires an active product")

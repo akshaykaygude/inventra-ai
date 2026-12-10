@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 _conflicts = {
+    "uq_reorder_policy_scope": "This product already has a policy in this warehouse",
     "uq_product_batches_number": "This product already has a batch with this number",
     "fk_product_batches_product": "The product changed during the operation",
     "fk_product_batches_supplier_product": "The supplier mapping changed",

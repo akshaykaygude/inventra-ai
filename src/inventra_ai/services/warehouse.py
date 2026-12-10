@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from inventra_ai.models import Warehouse
+from inventra_ai.repositories import inventory_balance
 from inventra_ai.repositories import warehouse as repository
 from inventra_ai.repositories.location import update
 from inventra_ai.schemas.warehouse import (
@@ -40,6 +41,14 @@ def update_warehouse(
 ) -> WarehouseResponse:
     with catalog_write(session):
         warehouse = get_warehouse(session, warehouse_id, lock=True)
+        if (
+            data.is_active is False
+            and warehouse.is_active
+            and inventory_balance.has_stock(session, warehouse_id=warehouse_id)
+        ):
+            raise CatalogConflict(
+                "Resolve physical stock before deactivating the warehouse"
+            )
         if (
             data.is_active is False
             and warehouse.is_active

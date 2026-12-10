@@ -46,7 +46,7 @@ def test_alembic_revision_round_trip(
         command.check(alembic_config)
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261210_0006",
+                "20261210_0007",
             )
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version",
@@ -62,6 +62,11 @@ def test_alembic_revision_round_trip(
                 "product_batches",
                 "batch_lifecycle_events",
                 "expiry_policies",
+                "inventory_balances",
+                "stock_transactions",
+                "stock_movements",
+                "stock_receipt_layers",
+                "reorder_policies",
             }
             database = inspect(connection)
             indexes = {
@@ -83,6 +88,17 @@ def test_alembic_revision_round_trip(
                     for entry in database.get_unique_constraints(table)
                 ]
 
+        command.downgrade(alembic_config, "20261210_0006")
+        with postgres_engine.connect() as connection:
+            assert MigrationContext.configure(connection).get_current_heads() == (
+                "20261210_0006",
+            )
+            database = inspect(connection)
+            assert database.has_table("product_batches")
+            assert not database.has_table("inventory_balances")
+            assert not database.has_table("stock_receipt_layers")
+        command.upgrade(alembic_config, "head")
+        command.check(alembic_config)
         command.downgrade(alembic_config, "20261210_0005")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
@@ -136,7 +152,7 @@ def test_alembic_revision_round_trip(
         command.upgrade(alembic_config, "head")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261210_0006",
+                "20261210_0007",
             )
             assert inspect(connection).has_table("admins")
             assert inspect(connection).has_table("products")

@@ -5,8 +5,14 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from inventra_ai.models import Product
+from inventra_ai.repositories import (
+    inventory_balance,
+    product_batch,
+    reorder_policy,
+    stock_movement,
+    supplier_product,
+)
 from inventra_ai.repositories import product as repository
-from inventra_ai.repositories import product_batch, supplier_product
 from inventra_ai.schemas.product import ProductCreate, ProductResponse, ProductUpdate
 from inventra_ai.services.catalog import CatalogConflict, CatalogNotFound, catalog_write
 from inventra_ai.services.category import get_category
@@ -46,6 +52,35 @@ def update_product(
             data.category_id if data.category_id is not None else product.category_id
         )
         is_active = data.is_active if data.is_active is not None else product.is_active
+        if (
+            product.is_active
+            and not is_active
+            and inventory_balance.has_stock(session, product_id=product_id)
+        ):
+            raise CatalogConflict(
+                "Resolve physical stock before deactivating the product"
+            )
+        if (
+            data.requires_expiry_tracking is True
+            and not product.requires_expiry_tracking
+            and inventory_balance.has_stock(
+                session, product_id=product_id, batchless=True
+            )
+        ):
+            raise CatalogConflict(
+                "Resolve batchless stock before enabling expiry tracking"
+            )
+        if (
+            data.unit_of_measure is not None
+            and data.unit_of_measure != product.unit_of_measure
+            and (
+                stock_movement.exists_for_product(session, product_id)
+                or reorder_policy.exists_for_product(session, product_id)
+            )
+        ):
+            raise CatalogConflict(
+                "The product unit is used in stock history or reorder policies"
+            )
         if (
             product.is_active
             and not is_active

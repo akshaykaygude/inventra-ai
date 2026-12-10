@@ -33,6 +33,7 @@ class BatchStatus(StrEnum):
 class ProductBatch(Base):
     __tablename__ = "product_batches"
     __table_args__ = (
+        UniqueConstraint("id", "product_id", name="uq_product_batch_identity"),
         UniqueConstraint(
             "product_id", "batch_number", name="uq_product_batches_number"
         ),
