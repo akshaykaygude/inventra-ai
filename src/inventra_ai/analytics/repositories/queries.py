@@ -227,16 +227,31 @@ class AnalyticsRepository:
         posted = a.fact_purchase_receipts if purchase else a.fact_sales_dispatches
         c = posted.c
         item_id = c[prefix + "_order_item_id"]
+        documents = (
+            self.cached("goods_receipt_items", ["goods_receipt_id"])
+            if purchase
+            else None
+        )
         posted_quantity = (
             select(
                 item_id.label("item_id"),
                 func.sum(c.quantity).label("quantity"),
-                func.count(func.distinct(c.transaction_id)).label("posting_count"),
+                func.count(
+                    func.distinct(
+                        documents.c.goods_receipt_id
+                        if documents is not None
+                        else c.transaction_id
+                    )
+                ).label("posting_count"),
             )
             .where(c.source_type == self.source, c.date <= self.end)
             .group_by(item_id)
-            .subquery()
         )
+        if documents is not None:
+            posted_quantity = posted_quantity.outerjoin(
+                documents, documents.c.id == c.id
+            )
+        posted_quantity = posted_quantity.subquery()
         where = [*self.product_conditions(items.c.product_id)]
         if open_orders:
             where.extend(

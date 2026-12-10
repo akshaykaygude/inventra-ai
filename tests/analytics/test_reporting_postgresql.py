@@ -152,6 +152,15 @@ def test_bi_synthetic_dashboard_charts_eda_and_exports(
     )
     limited = read(client, "charts/line")["data"]["figure"]
     assert len(limited["data"][0]["x"]) == 3
+    assert (
+        client.get(
+            BASE + "/charts/correlation",
+            params={
+                "source_type": "SYNTHETIC",
+            },
+        ).status_code
+        == 422
+    )
     empty = read(client, "charts/line", "OPERATIONAL")["data"]["figure"]
     assert empty["data"][0]["x"] == []
 
@@ -169,6 +178,9 @@ def test_bi_reconciles_posted_operational_workflow(client, postgres_engine, tmp_
     assert Decimal(result["receipt_values"][0]["purchase_receipt_value"]) == 5000
     assert Decimal(result["sales_quantities"][0]["order_fulfillment_rate"]) == 1
     assert Decimal(result["stock"][0]["quantity_on_hand"]) == 70
+    procurement = read(client, "procurement/summary", "OPERATIONAL")["data"]["items"]
+    assert procurement[0]["split_delivery_lines"] == 1
+    assert Decimal(procurement[0]["order_completion_rate"]) == 1
     sales = read(client, "sales/trends", "OPERATIONAL", grain="month")["data"]["items"]
     assert date.fromisoformat(sales[0]["period"]).day == 1
     assert read(client, "kpis")["data"]["sales_values"] == []

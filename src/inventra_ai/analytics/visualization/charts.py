@@ -135,6 +135,10 @@ def figure(repo, chart, *, statistics):
         rows, field, pairing = statistics(repo)
         scopes = _select_unit(rows, (UNIT,))
         if chart == "correlation":
+            if limit < 4:
+                raise CatalogValidationError(
+                    "The correlation chart requires a four-point limit"
+                )
             pairs = [
                 r for r in rows if r[field] is not None and r[pairing] is not None
             ][:limit]
