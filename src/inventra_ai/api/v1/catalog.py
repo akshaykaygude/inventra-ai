@@ -7,6 +7,7 @@ from fastapi.routing import APIRoute
 
 from inventra_ai.db.session import DatabaseUnavailable
 from inventra_ai.services.catalog import CatalogConflict, CatalogNotFound
+from inventra_ai.services.supplier import SupplierValidationError
 
 
 class CatalogRoute(APIRoute):
@@ -22,6 +23,8 @@ class CatalogRoute(APIRoute):
                 raise HTTPException(404, detail=str(error)) from None
             except CatalogConflict as error:
                 raise HTTPException(409, detail=str(error)) from None
+            except SupplierValidationError as error:
+                raise HTTPException(422, detail=str(error)) from None
             except DatabaseUnavailable:
                 raise HTTPException(503, detail="Database unavailable") from None
 

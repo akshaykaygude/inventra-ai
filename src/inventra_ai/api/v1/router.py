@@ -8,6 +8,9 @@ from inventra_ai.api.v1.health import router as health_router
 from inventra_ai.api.v1.products import router as products_router
 from inventra_ai.api.v1.storage_bins import router as storage_bins_router
 from inventra_ai.api.v1.storage_zones import router as storage_zones_router
+from inventra_ai.api.v1.supplier_contacts import router as supplier_contacts_router
+from inventra_ai.api.v1.supplier_products import router as supplier_products_router
+from inventra_ai.api.v1.suppliers import router as suppliers_router
 from inventra_ai.api.v1.warehouses import router as warehouses_router
 
 router = APIRouter()
@@ -18,3 +21,6 @@ router.include_router(products_router)
 router.include_router(warehouses_router)
 router.include_router(storage_zones_router)
 router.include_router(storage_bins_router)
+router.include_router(suppliers_router)
+router.include_router(supplier_contacts_router)
+router.include_router(supplier_products_router)

@@ -15,6 +15,7 @@ Inventra AI is an intelligent inventory management platform designed for pharmac
 - Admin-only authentication with Argon2id passwords and signed bearer tokens.
 - Admin-only product and category management with SKU and barcode lookup.
 - Admin-only warehouse, storage zone, and storage bin management.
+- Admin-only supplier, contact, and supplier-product management.
 - Validated application settings from environment variables and a local `.env` file.
 - Swagger UI, ReDoc, and an OpenAPI schema.
 - Automated tests for application startup, settings, and the health response.
@@ -45,8 +46,8 @@ Python, FastAPI, PostgreSQL, Scikit-learn, PyTorch, LangChain, LangGraph, OpenAI
 | `src/inventra_ai/core/config.py` | Validated application settings |
 | `src/inventra_ai/core/security.py` | Argon2id password hashing and JWT handling |
 | `src/inventra_ai/db/` | SQLAlchemy base, engine, and sessions |
-| `src/inventra_ai/models/`, `src/inventra_ai/services/` | Admin, catalog, and warehouse business operations |
-| `src/inventra_ai/schemas/`, `src/inventra_ai/repositories/` | Catalog and warehouse schemas and SQLAlchemy queries |
+| `src/inventra_ai/models/`, `src/inventra_ai/services/` | Admin, catalog, warehouse, and supplier models and business operations |
+| `src/inventra_ai/schemas/`, `src/inventra_ai/repositories/` | Catalog, warehouse, and supplier schemas and SQLAlchemy queries |
 | `src/inventra_ai/cli/create_admin.py` | Interactive first-Admin initialization |
 | `alembic.ini`, `migrations/` | Alembic configuration and schema migrations |
 | `tests/` | Unit tests and PostgreSQL integration tests |
@@ -354,6 +355,73 @@ Warehouses also filter by `city`, `state`, and `country`. Zones filter by
 - `GET /api/v1/warehouses?search=nashik&country=IN&page=1&page_size=10`
 - `GET /api/v1/warehouses/{warehouse_id}/zones?storage_type=REFRIGERATED&is_active=true`
 - `GET /api/v1/storage-zones/{zone_id}/bins?aisle=A&sort_by=code&sort_order=desc`
+
+## Supplier Management
+
+The `suppliers` table holds company, address, tax, and payment-term data. Supplier
+codes are normalized to uppercase and reserved permanently. The
+`supplier_contacts` table holds multiple contacts per supplier, each with an email
+or phone. The `supplier_products` table maps suppliers to products with one row
+per pair. It stores the supplier SKU, purchase price and currency, lead time in
+days, and minimum order quantity in the product's catalog unit. Only grams,
+kilograms, milliliters, and liters support fractional quantities. Supplier
+pricing is independent of the product's catalog cost. [Supplier ERD](docs/supplier-erd.md)
+
+Assigning a primary contact or preferred supplier clears the previous
+designation in the same transaction. Deactivation clears a designation on the
+affected relationship. Active contacts require an active supplier. Active
+mappings require an active supplier and product. Deactivate the relationships
+before deactivating their parents and activate the parents before reactivating
+relationships. Activate and deactivate requests are idempotent.
+
+All routes use `/api/v1` and require an active Admin bearer token.
+
+| Method | Path |
+| --- | --- |
+| POST, GET | `/suppliers` |
+| GET | `/suppliers/code/{code}` |
+| GET, PATCH | `/suppliers/{supplier_id}` |
+| POST | `/suppliers/{supplier_id}/activate`, `/suppliers/{supplier_id}/deactivate` |
+| POST, GET | `/suppliers/{supplier_id}/contacts` |
+| GET, PATCH | `/supplier-contacts/{contact_id}` |
+| POST | `/supplier-contacts/{contact_id}/activate`, `/supplier-contacts/{contact_id}/deactivate`, `/supplier-contacts/{contact_id}/set-primary` |
+| POST, GET | `/suppliers/{supplier_id}/products` |
+| GET | `/products/{product_id}/suppliers` |
+| GET, PATCH | `/supplier-products/{mapping_id}` |
+| POST | `/supplier-products/{mapping_id}/activate`, `/supplier-products/{mapping_id}/deactivate`, `/supplier-products/{mapping_id}/set-preferred` |
+
+Example supplier, contact, and mapping request bodies follow in route order.
+Replace the example product UUID with an existing product's ID.
+
+```json
+{"code":"fictional-01","name":"Fictional Supply Co","address_line_1":"1 Example Road","city":"Pune","postal_code":"001001","payment_terms_days":30}
+```
+
+```json
+{"full_name":"Example Buyer","email":"buyer@example.com","is_primary":true}
+```
+
+```json
+{"product_id":"e0ad863f-2687-4c66-b14f-3e0ac9371057","supplier_sku":"000-A/1","purchase_price":"12.50","currency":"INR","lead_time_days":5,"minimum_order_quantity":"2"}
+```
+
+Listings default to 20 results per page and accept up to 100. Search treats
+search terms as literal case-insensitive substrings. Price ranges compare
+stored amounts without currency conversion. Set `currency` to compare
+listings in one currency.
+
+- `GET /api/v1/suppliers?search=fictional&country=IN&is_active=true&page=1&page_size=10&sort_by=name`
+- `GET /api/v1/suppliers/{supplier_id}/contacts?is_primary=true&is_active=true`
+- `GET /api/v1/products/{product_id}/suppliers?currency=INR&max_purchase_price=25.00&max_lead_time_days=7&sort_by=purchase_price`
+
+Run `python -m alembic upgrade head` against the configured database. Revision
+`20261210_0005` adds the three supplier tables. Test downgrades only against the
+dedicated disposable PostgreSQL database.
+
+GSTIN checks validate structure only. The application does not check government
+registration, qualification, or licenses. This release covers procurement
+master data. Purchase orders, payments, receipts, and supplier performance
+tracking are outside its scope. [Supplier requirements](docs/requirements/supplier-management.md)
 
 ## Lint and Test
 
