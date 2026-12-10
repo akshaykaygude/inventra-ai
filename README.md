@@ -670,6 +670,61 @@ payments, taxes, invoices, reservations, backorders, returns, financial
 accounting, automatic procurement, and pharmaceutical dispensing.
 [Purchase and sales requirements](docs/requirements/purchase-sales-management.md)
 
+## Data Engineering
+
+Apply Alembic revision `20261210_0009` to the analytics database with
+`python -m alembic upgrade head`, using that database as the application's
+migration target. The migration creates the `analytics` schema. Set
+`INVENTRA_ANALYTICS_DATABASE_URL` for pipeline writes. For operational jobs,
+set `INVENTRA_SOURCE_DATABASE_URL` to an operational database with read access
+to the projected source tables. The API reads monitoring metadata from the
+database configured for the application.
+
+```powershell
+python -m inventra_ai.data_engineering.cli synthetic --profile fixture
+python -m inventra_ai.data_engineering.cli full --source synthetic --profile fixture
+python -m inventra_ai.data_engineering.cli full --source operational
+python -m inventra_ai.data_engineering.cli incremental --source operational
+python -m inventra_ai.data_engineering.cli status
+python -m inventra_ai.data_engineering.cli datasets
+python -m inventra_ai.data_engineering.cli quality --source synthetic --bundle <bundle-id>
+```
+
+Place `--config configs/data_engineering/example.toml` before the subcommand
+to override defaults. The `synthetic` command writes fictional source JSON.
+The `full` and `incremental` commands publish analytics and feature datasets.
+`build-datasets` runs a full pipeline, including rebuilding the feature
+datasets. The quality command verifies the manifests and checksums of a
+published bundle under `data/features/<source>/<bundle-id>`.
+
+The feature bundles cover demand forecasting, expiry risk, supplier
+performance, and movement anomalies. Their manifests identify inputs,
+targets, split boundaries, source provenance, and checksums. Feature history
+uses observations available by prediction time. Missing outcomes are
+censored where applicable, and the chronological splits purge observations
+whose targets would cross a split boundary.
+
+Admin-only monitoring is under `/api/v1/data-engineering`. Use `/summary`,
+`/pipelines`, `/runs`, `/runs/{run_id}`, `/runs/{run_id}/quality`,
+`/datasets`, and `/datasets/{dataset_id}` to inspect the pipeline.
+
+After a failed run, inspect its recorded quality results and failure reason,
+correct the source or configuration, and retry. A failed load rolls back its
+analytical database writes and watermark updates. Use a full operational run to
+reconcile changes outside the incremental overlap. Use the registered dataset
+versions to identify published bundles, and verify a bundle before consuming
+it.
+
+[Data engineering requirements](docs/requirements/data-engineering.md) ·
+[Architecture](docs/data-engineering-architecture.md) ·
+[Analytics ERD](docs/analytics-erd.md) ·
+[Source dictionary](docs/data-dictionary.md) ·
+[Lineage](docs/data-lineage.md) ·
+[Dataset catalog](docs/dataset-catalog.md) ·
+[Feature definitions](docs/feature-engineering.md) ·
+[Leakage prevention](docs/data-leakage-prevention.md) ·
+[Runbook](docs/data-pipeline-runbook.md)
+
 ## Lint and Test
 
 ```powershell

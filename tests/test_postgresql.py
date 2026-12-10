@@ -46,7 +46,7 @@ def test_alembic_revision_round_trip(
         command.check(alembic_config)
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261210_0008",
+                "20261210_0009",
             )
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version",
@@ -80,6 +80,8 @@ def test_alembic_revision_round_trip(
                 "sales_dispatch_items",
             }
             database = inspect(connection)
+            assert "fact_daily_demand" in database.get_table_names(schema="analytics")
+            assert "dataset_versions" in database.get_table_names(schema="analytics")
             indexes = {
                 index["name"]: index for index in database.get_indexes("categories")
             }
@@ -99,6 +101,13 @@ def test_alembic_revision_round_trip(
                     for entry in database.get_unique_constraints(table)
                 ]
 
+        command.downgrade(alembic_config, "20261210_0008")
+        with postgres_engine.connect() as connection:
+            database = inspect(connection)
+            assert "analytics" not in database.get_schema_names()
+            assert database.has_table("purchase_orders")
+        command.upgrade(alembic_config, "head")
+        command.check(alembic_config)
         command.downgrade(alembic_config, "20261210_0007")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
@@ -174,7 +183,7 @@ def test_alembic_revision_round_trip(
         command.upgrade(alembic_config, "head")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261210_0008",
+                "20261210_0009",
             )
             assert inspect(connection).has_table("admins")
             assert inspect(connection).has_table("products")
