@@ -69,14 +69,7 @@ def has_missing_expiry(session: Session, product_id: UUID) -> bool:
     )
 
 
-def _filtered_query(
-    as_of: date,
-    filters: BatchCriteria,
-    product_id: UUID | None = None,
-    status: ExpiryStatus | None = None,
-):
-    override = aliased(ExpiryPolicy)
-    global_policy = aliased(ExpiryPolicy)
+def expiry_projection(as_of: date, override, global_policy):
     days = ProductBatch.expiry_date - literal(as_of, type_=Date())
     critical = func.coalesce(
         override.critical_expiry_days,
@@ -96,6 +89,27 @@ def _filtered_query(
         (days <= near, ExpiryStatus.NEAR_EXPIRY.value),
         else_=ExpiryStatus.VALID.value,
     )
+    return classification, days
+
+
+def fefo_order():
+    return (
+        ProductBatch.expiry_date,
+        ProductBatch.manufacturing_date.asc().nulls_last(),
+        ProductBatch.created_at,
+        ProductBatch.id,
+    )
+
+
+def _filtered_query(
+    as_of: date,
+    filters: BatchCriteria,
+    product_id: UUID | None = None,
+    status: ExpiryStatus | None = None,
+):
+    override = aliased(ExpiryPolicy)
+    global_policy = aliased(ExpiryPolicy)
+    classification, days = expiry_projection(as_of, override, global_policy)
     query = (
         select(ProductBatch, classification.label("expiry_status"), days.label("days"))
         .join(Product, Product.id == ProductBatch.product_id)
@@ -177,11 +191,6 @@ def fefo_candidates(session: Session, product_id: UUID, as_of: date, limit: int)
             ProductBatch.lifecycle_status == BatchStatus.ACTIVE,
             ProductBatch.expiry_date >= as_of,
         )
-        .order_by(
-            ProductBatch.expiry_date,
-            ProductBatch.manufacturing_date.asc().nulls_last(),
-            ProductBatch.created_at,
-            ProductBatch.id,
-        )
+        .order_by(*fefo_order())
         .limit(limit)
     ).all()

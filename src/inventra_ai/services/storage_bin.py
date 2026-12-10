@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from inventra_ai.models import StorageBin, StorageZone, Warehouse
+from inventra_ai.repositories import inventory_balance
 from inventra_ai.repositories import storage_bin as repository
 from inventra_ai.repositories.location import update
 from inventra_ai.schemas.storage_bin import (
@@ -53,6 +54,12 @@ def update_bin(
         warehouse, zone = lock_zone_lineage(session, zone_id)
         storage_bin = get_bin(session, bin_id, lock=True)
         active = storage_bin.is_active if data.is_active is None else data.is_active
+        if (
+            storage_bin.is_active
+            and not active
+            and inventory_balance.has_stock(session, bin_id=bin_id)
+        ):
+            raise CatalogConflict("Resolve physical stock before deactivating this bin")
         _require_active_parents(warehouse, zone, active)
         update(storage_bin, data.model_dump(exclude_unset=True))
         session.flush()
