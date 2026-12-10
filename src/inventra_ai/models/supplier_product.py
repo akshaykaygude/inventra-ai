@@ -27,6 +27,7 @@ from inventra_ai.models.supplier import Supplier
 class SupplierProduct(Base):
     __tablename__ = "supplier_products"
     __table_args__ = (
+        UniqueConstraint("id", "product_id", name="uq_supplier_products_id_product"),
         UniqueConstraint("supplier_id", "product_id", name="uq_supplier_products_pair"),
         CheckConstraint(
             "purchase_price >= 0 AND purchase_price <> 'NaN'",

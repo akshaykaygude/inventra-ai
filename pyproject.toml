@@ -21,6 +21,7 @@ dependencies = [
     "email-validator>=2.2,<3.0",
     "python-multipart>=0.0.27,<1.0",
     "pycountry>=24.6,<27.0",
+    "tzdata>=2025.2",
 ]
 [project.optional-dependencies]
 dev = [

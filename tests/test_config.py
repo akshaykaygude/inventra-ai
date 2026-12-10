@@ -17,6 +17,7 @@ def test_default_settings(isolated_settings: Path) -> None:
         "app_name": "Inventra AI",
         "app_version": "0.1.0",
         "environment": "development",
+        "business_timezone": "Asia/Kolkata",
         "debug": False,
         "api_v1_prefix": "/api/v1",
         "database_url": None,
@@ -41,6 +42,7 @@ def test_environment_overrides_dotenv(
     )
     monkeypatch.setenv("INVENTRA_APP_NAME", "From environment")
     monkeypatch.setenv("INVENTRA_ENVIRONMENT", "testing")
+    monkeypatch.setenv("INVENTRA_BUSINESS_TIMEZONE", "America/New_York")
     monkeypatch.setenv("INVENTRA_DEBUG", "true")
     monkeypatch.setenv("INVENTRA_API_V1_PREFIX", "/custom/v1")
 
@@ -49,6 +51,7 @@ def test_environment_overrides_dotenv(
     assert settings.app_name == "From environment"
     assert settings.app_version == "2.0.0"
     assert settings.environment == "testing"
+    assert settings.business_timezone == "America/New_York"
     assert settings.debug is True
     assert settings.api_v1_prefix == "/custom/v1"
 

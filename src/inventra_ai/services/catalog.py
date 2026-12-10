@@ -7,6 +7,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 _conflicts = {
+    "uq_product_batches_number": "This product already has a batch with this number",
+    "fk_product_batches_product": "The product changed during the operation",
+    "fk_product_batches_supplier_product": "The supplier mapping changed",
     "uq_suppliers_code": "A supplier with this code already exists",
     "uq_supplier_contacts_active_primary": "A primary contact already exists",
     "uq_supplier_products_pair": "This supplier already has a mapping to the product",
@@ -32,6 +35,10 @@ class CatalogNotFound(Exception):
 
 class CatalogConflict(Exception):
     """A catalog record conflicts with existing data or business rules."""
+
+
+class CatalogValidationError(Exception):
+    """A write would produce invalid catalog data."""
 
 
 @contextmanager

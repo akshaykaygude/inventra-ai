@@ -4,6 +4,7 @@ from base64 import b64decode, urlsafe_b64encode
 from binascii import Error
 from functools import lru_cache
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,6 +26,7 @@ class Settings(BaseSettings):
     app_name: str = "Inventra AI"
     app_version: str = "0.1.0"
     environment: Literal["development", "testing", "production"] = "development"
+    business_timezone: str = "Asia/Kolkata"
     debug: bool = False
     api_v1_prefix: str = "/api/v1"
     database_url: SecretStr | None = None
@@ -43,6 +45,15 @@ class Settings(BaseSettings):
         """Validate an unpadded base64url-encoded signing key."""
         if value is not None:
             decode_signing_key(value)
+        return value
+
+    @field_validator("business_timezone")
+    @classmethod
+    def validate_business_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ValueError, ZoneInfoNotFoundError):
+            raise ValueError("Use an IANA business timezone") from None
         return value
 
     @field_validator("database_url")

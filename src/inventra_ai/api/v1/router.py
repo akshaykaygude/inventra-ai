@@ -3,7 +3,9 @@
 from fastapi import APIRouter
 
 from inventra_ai.api.v1.auth import router as auth_router
+from inventra_ai.api.v1.batches import router as batches_router
 from inventra_ai.api.v1.categories import router as categories_router
+from inventra_ai.api.v1.expiry import router as expiry_router
 from inventra_ai.api.v1.health import router as health_router
 from inventra_ai.api.v1.products import router as products_router
 from inventra_ai.api.v1.storage_bins import router as storage_bins_router
@@ -24,3 +26,5 @@ router.include_router(storage_bins_router)
 router.include_router(suppliers_router)
 router.include_router(supplier_contacts_router)
 router.include_router(supplier_products_router)
+router.include_router(batches_router)
+router.include_router(expiry_router)

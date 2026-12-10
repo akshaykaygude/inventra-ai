@@ -16,6 +16,7 @@ Inventra AI is an intelligent inventory management platform designed for pharmac
 - Admin-only product and category management with SKU and barcode lookup.
 - Admin-only warehouse, storage zone, and storage bin management.
 - Admin-only supplier, contact, and supplier-product management.
+- Admin-only batch traceability, expiry policies, reporting, and FEFO ordering.
 - Validated application settings from environment variables and a local `.env` file.
 - Swagger UI, ReDoc, and an OpenAPI schema.
 - Automated tests for application startup, settings, and the health response.
@@ -422,6 +423,93 @@ GSTIN checks validate structure only. The application does not check government
 registration, qualification, or licenses. This release covers procurement
 master data. Purchase orders, payments, receipts, and supplier performance
 tracking are outside its scope. [Supplier requirements](docs/requirements/supplier-management.md)
+
+## Batch and Expiry Management
+
+`product_batches` stores product and optional supplier-lot traceability, date-only
+manufacturing and expiry dates, and lifecycle status. Batch numbers are unique
+per product after surrounding whitespace is trimmed and ASCII letters are
+uppercased. Embedded characters and leading zeros are preserved. Products
+configured for expiry tracking require an expiry date. An active supplier
+mapping for the same product is required for new linked batches. Historical
+links remain available after deactivation. [Batch expiry ERD](docs/batch-expiry-erd.md)
+
+A batch starts ACTIVE and can enter QUARANTINED, RECALLED, or ARCHIVED. Admins
+can explicitly release a quarantined batch while the product is active and the
+batch is within its recorded expiry date, or move it to RECALLED or ARCHIVED.
+Recall and archive are terminal. All transitions need a reason. Resolve active
+batches before deactivating a product. The dedicated expiry correction action
+requires a reason and a nonterminal batch. `batch_lifecycle_events` retains
+creation, transitions, and corrections with the acting Admin and timestamp.
+A correction records both the previous and corrected date.
+
+Days remaining equal `expiry_date - as_of_date`. Set
+`INVENTRA_BUSINESS_TIMEZONE` to an IANA timezone to choose the default business
+date. It defaults to `Asia/Kolkata`. A product's policy overrides the global
+`expiry_policies` row, which overrides application defaults of 90 near-expiry
+days and 30 critical days. These are business thresholds. The prototype includes
+the expiry date itself in the recorded validity period.
+
+| Classification | Rule |
+| --- | --- |
+| NOT_APPLICABLE | No expiry date for a product that does not require one |
+| EXPIRED | Fewer than zero days remaining |
+| CRITICAL | From zero through the critical threshold |
+| NEAR_EXPIRY | Above critical through the near-expiry threshold |
+| VALID | Above the near-expiry threshold |
+
+Reports classify current records using the reference date and current
+policies. Summary counts include all lifecycle states and inactive products
+by default. FEFO lists only active batches of active products whose expiry
+date is on or after the reference date. Candidates sort by expiry,
+manufacturing date with missing dates last, creation time, and UUID.
+Candidate ordering conveys no stock availability or allocation. Pharmaceutical
+safety certification, dispensing decisions, and regulatory validation are
+outside scope. [Batch expiry requirements](docs/requirements/batch-expiry-management.md)
+
+All routes use `/api/v1` and require an active Admin bearer token.
+
+| Method | Path |
+| --- | --- |
+| POST, GET | `/products/{product_id}/batches` |
+| GET | `/batches`, `/products/{product_id}/batches/number/{batch_number}` |
+| GET, PATCH | `/batches/{batch_id}` |
+| POST | `/batches/{batch_id}/quarantine`, `/batches/{batch_id}/release`, `/batches/{batch_id}/recall`, `/batches/{batch_id}/archive`, `/batches/{batch_id}/correct-expiry` |
+| GET | `/batches/{batch_id}/events` |
+| GET | `/expiry/summary`, `/expiry/expired`, `/expiry/critical`, `/expiry/near-expiry` |
+| GET | `/products/{product_id}/batches/fefo` |
+| GET, PUT | `/expiry/policy` |
+| GET, PUT, DELETE | `/products/{product_id}/expiry-policy` |
+
+Example batch, lifecycle action, expiry correction, and policy request bodies
+follow in route order.
+
+```json
+{"batch_number":"000-A/1","supplier_batch_number":"000X","manufacturing_date":"2026-01-10","expiry_date":"2027-01-10"}
+```
+
+```json
+{"reason":"Hold pending label review"}
+```
+
+```json
+{"expiry_date":"2027-02-10","reason":"Corrected transcription from the lot label"}
+```
+
+```json
+{"near_expiry_days":60,"critical_expiry_days":14}
+```
+
+Removing a product policy restores inherited behavior. Batch and audit history
+remain available.
+
+- `GET /api/v1/batches?search=000-A&lifecycle_status=ACTIVE&page=1&page_size=20&sort_by=expiry_date`
+- `GET /api/v1/expiry/summary?as_of_date=2026-12-10&lifecycle_status=QUARANTINED`
+- `GET /api/v1/products/{product_id}/batches/fefo?as_of_date=2026-12-10&limit=10`
+
+Run `python -m alembic upgrade head` against the configured database.
+Revision `20261210_0006` adds the batch, audit, and policy tables. Test
+downgrades only on the dedicated disposable PostgreSQL database.
 
 ## Lint and Test
 
