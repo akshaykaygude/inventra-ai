@@ -153,7 +153,14 @@ def stage_bundle(data, config, run_id, source_type, watermark, provenance, now):
             digest = checksum(artifact)
             row_count = len(frame)
             identity = json.dumps(
-                [name, source_type, SCHEMA_VERSION, digest], separators=(",", ":")
+                [
+                    name,
+                    source_type,
+                    SCHEMA_VERSION,
+                    provenance.get("source_identity"),
+                    digest,
+                ],
+                separators=(",", ":"),
             )
             id_columns = {
                 column for column in frame if column.endswith("_id") or column == "id"
@@ -185,6 +192,7 @@ def stage_bundle(data, config, run_id, source_type, watermark, provenance, now):
                     "run_id": str(run_id),
                     "source_type": source_type,
                     "source_watermark": watermark,
+                    "provenance": provenance,
                     "created_at": now.isoformat(),
                     "row_count": row_count,
                     "size_bytes": artifact.stat().st_size,

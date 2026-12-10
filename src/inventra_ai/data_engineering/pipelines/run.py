@@ -246,7 +246,10 @@ def run(
                         .order_by(a.pipeline_runs.c.completed_at.desc())
                         .limit(1)
                     )
-                    if incremental and last and last["source_identity"] != fingerprint:
+                    source_changed = bool(
+                        last and last["source_identity"] != fingerprint
+                    )
+                    if incremental and source_changed:
                         raise QualityFailure("SOURCE_IDENTITY_CHANGED")
                     old = _cursors(connection, source_type) if incremental else {}
                     sim = (
@@ -276,9 +279,10 @@ def run(
                         config.max_rows,
                         sim,
                     )
-                    loader.captured_history(
-                        connection, data, source_type, config.max_rows
-                    )
+                    if not source_changed:
+                        loader.captured_history(
+                            connection, data, source_type, config.max_rows
+                        )
                     _validate_facts(data, quality)
                     counts["transformed_rows"] = sum(map(len, data.tables.values()))
                     counts["loaded_rows"] = loader.load(

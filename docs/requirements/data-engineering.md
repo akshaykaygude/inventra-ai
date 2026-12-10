@@ -36,7 +36,7 @@ categories, products, suppliers, warehouses, storage locations and batches.
 
 | Fact | Grain and primary source |
 | --- | --- |
-| `fact_stock_movements` | Stock transaction from the immutable movement ledger |
+| `fact_stock_movements` | Movement line from the immutable stock transaction ledger |
 | `fact_purchase_receipts` | Posted goods receipt line with its order and supplier |
 | `fact_sales_dispatches` | Posted dispatch line with its order and stock movement |
 | `fact_daily_demand` | Product, warehouse and business date from confirmed sales demand and posted dispatches |

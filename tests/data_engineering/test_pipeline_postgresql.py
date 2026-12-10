@@ -161,6 +161,31 @@ def test_operational_overlap_failed_run_and_recovery(
             == 70
         )
 
+    def reject_other_source_history(*_args):
+        pytest.fail("A new operational source must not reuse the old capture history")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "_fingerprint", lambda *_args: "different-source")
+        patch.setattr(module.loader, "captured_history", reject_other_source_history)
+        with pytest.raises(PipelineFailed, match="SOURCE_IDENTITY_CHANGED"):
+            run(
+                postgres_engine,
+                config,
+                "OPERATIONAL",
+                source_engine=postgres_engine,
+                incremental=True,
+            )
+        switched = run(
+            postgres_engine, config, "OPERATIONAL", source_engine=postgres_engine
+        )
+    assert switched["analytical_counts"] == recovered["analytical_counts"]
+    assert {row["checksum"] for row in switched["dataset_versions"]} == {
+        row["checksum"] for row in recovered["dataset_versions"]
+    }
+    assert {row["version"] for row in switched["dataset_versions"]}.isdisjoint(
+        row["version"] for row in recovered["dataset_versions"]
+    )
+
 
 def test_concurrent_pipeline_lock(postgres_engine, batch_schema, tmp_path):
     config = PipelineConfig(artifact_root=tmp_path)

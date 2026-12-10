@@ -9,4 +9,4 @@ Each published bundle contains four Zstandard-compressed Parquet files and four 
 | supplier_performance.parquet | Purchase line at order confirmation | Actual lead time, delivery delay and on-time indicator when applicable. Incomplete delivery censors the outcome. |
 | inventory_anomaly.parquet | Observed stock movement at its recorded timestamp | Explicit synthetic anomaly flag where available. |
 
-The [feature definitions](feature-engineering.md) and [leakage rules](data-leakage-prevention.md) describe what each input represents. A version hashes the dataset name, source type, schema version and Parquet checksum. A bundle identifies a run's complete artifact set. Relative paths allow the directory to be tracked with DVC or copied to another artifact store.
+The [feature definitions](feature-engineering.md) and [leakage rules](data-leakage-prevention.md) describe what each input represents. A version hashes the dataset name, source type, schema version, source fingerprint and Parquet checksum. A bundle identifies a run's complete artifact set. Relative paths allow the directory to be tracked with DVC or copied to another artifact store.
