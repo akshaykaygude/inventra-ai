@@ -13,6 +13,7 @@ from inventra_ai.repositories import (
     supplier_product,
 )
 from inventra_ai.repositories import product as repository
+from inventra_ai.repositories.orders import product_or_warehouse_has_open
 from inventra_ai.schemas.product import ProductCreate, ProductResponse, ProductUpdate
 from inventra_ai.services.catalog import CatalogConflict, CatalogNotFound, catalog_write
 from inventra_ai.services.category import get_category
@@ -52,6 +53,16 @@ def update_product(
             data.category_id if data.category_id is not None else product.category_id
         )
         is_active = data.is_active if data.is_active is not None else product.is_active
+        if (
+            (not is_active and product.is_active)
+            or (
+                data.unit_of_measure is not None
+                and data.unit_of_measure != product.unit_of_measure
+            )
+        ) and product_or_warehouse_has_open(session, product_id=product_id):
+            raise CatalogConflict(
+                "Resolve the product's open orders before changing its status or unit"
+            )
         if (
             product.is_active
             and not is_active

@@ -46,7 +46,7 @@ def test_alembic_revision_round_trip(
         command.check(alembic_config)
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261210_0007",
+                "20261210_0008",
             )
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version",
@@ -67,6 +67,17 @@ def test_alembic_revision_round_trip(
                 "stock_movements",
                 "stock_receipt_layers",
                 "reorder_policies",
+                "customers",
+                "purchase_orders",
+                "purchase_order_items",
+                "purchase_order_events",
+                "goods_receipts",
+                "goods_receipt_items",
+                "sales_orders",
+                "sales_order_items",
+                "sales_order_events",
+                "sales_dispatches",
+                "sales_dispatch_items",
             }
             database = inspect(connection)
             indexes = {
@@ -88,6 +99,17 @@ def test_alembic_revision_round_trip(
                     for entry in database.get_unique_constraints(table)
                 ]
 
+        command.downgrade(alembic_config, "20261210_0007")
+        with postgres_engine.connect() as connection:
+            assert MigrationContext.configure(connection).get_current_heads() == (
+                "20261210_0007",
+            )
+            database = inspect(connection)
+            assert database.has_table("stock_transactions")
+            assert not database.has_table("purchase_orders")
+            assert not database.has_table("sales_dispatches")
+        command.upgrade(alembic_config, "head")
+        command.check(alembic_config)
         command.downgrade(alembic_config, "20261210_0006")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
@@ -152,7 +174,7 @@ def test_alembic_revision_round_trip(
         command.upgrade(alembic_config, "head")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261210_0007",
+                "20261210_0008",
             )
             assert inspect(connection).has_table("admins")
             assert inspect(connection).has_table("products")

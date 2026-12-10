@@ -179,6 +179,32 @@ def list_batches(
     )
 
 
+def register_batch(
+    session: Session, product_id: UUID, admin_id: UUID, data: ProductBatchCreate
+) -> ProductBatch:
+    """Register and audit a batch in the caller's transaction."""
+    product = get_product(session, product_id, lock=True)
+    if not product.is_active:
+        raise CatalogConflict("An active batch requires an active product")
+    if data.supplier_product_id is not None:
+        mapping = supplier_product.get(session, data.supplier_product_id)
+        if mapping is None:
+            raise CatalogNotFound("Supplier product mapping not found")
+        if mapping.product_id != product_id:
+            raise CatalogValidationError("Supplier mapping belongs to another product")
+        if not mapping.is_active:
+            raise CatalogConflict("New batches require an active supplier mapping")
+    _validate_dates(product, data.manufacturing_date, data.expiry_date)
+    if repository.by_number(session, product_id, data.batch_number) is not None:
+        raise CatalogConflict("A batch with this number already exists for the product")
+    batch = ProductBatch(product_id=product_id, **data.model_dump())
+    repository.create(session, batch)
+    session.flush()
+    _record_event(session, batch, admin_id, BatchEventType.CREATED, "Batch registered")
+    session.flush()
+    return batch
+
+
 def create_batch(
     session: Session,
     product_id: UUID,
@@ -187,31 +213,7 @@ def create_batch(
     as_of: date,
 ) -> ProductBatchResponse:
     with catalog_write(session):
-        product = get_product(session, product_id, lock=True)
-        if not product.is_active:
-            raise CatalogConflict("An active batch requires an active product")
-        if data.supplier_product_id is not None:
-            mapping = supplier_product.get(session, data.supplier_product_id)
-            if mapping is None:
-                raise CatalogNotFound("Supplier product mapping not found")
-            if mapping.product_id != product_id:
-                raise CatalogValidationError(
-                    "Supplier mapping belongs to another product"
-                )
-            if not mapping.is_active:
-                raise CatalogConflict("New batches require an active supplier mapping")
-        _validate_dates(product, data.manufacturing_date, data.expiry_date)
-        if repository.by_number(session, product_id, data.batch_number) is not None:
-            raise CatalogConflict(
-                "A batch with this number already exists for the product"
-            )
-        batch = ProductBatch(product_id=product_id, **data.model_dump())
-        repository.create(session, batch)
-        session.flush()
-        _record_event(
-            session, batch, admin_id, BatchEventType.CREATED, "Batch registered"
-        )
-        session.flush()
+        batch = register_batch(session, product_id, admin_id, data)
         return batch_response(session, batch, as_of)
 
 
