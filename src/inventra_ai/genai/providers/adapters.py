@@ -82,9 +82,11 @@ def language_model(path, device, threads):
     return tokenizer, model
 
 
-def generate(config, source, messages, evidence, query):
+def generate(config, source, messages, evidence, query, *, response_schema=Generated):
     try:
         if config.provider == "demo":
+            if response_schema is not Generated:
+                raise Unavailable("Demo provider cannot perform structured planning")
             demo_allowed(config, source)
             claims = []
             for entry in evidence[:3]:
@@ -101,7 +103,7 @@ def generate(config, source, messages, evidence, query):
             result = client.chat.completions.parse(
                 model=config.model,
                 messages=messages,
-                response_format=Generated,
+                response_format=response_schema,
                 temperature=config.temperature,
                 max_completion_tokens=config.output_tokens,
             )
@@ -148,7 +150,7 @@ def generate(config, source, messages, evidence, query):
                 )[0, length:]
             text = tokenizer.decode(output, skip_special_tokens=True)
             return (
-                Generated.model_validate_json(text),
+                response_schema.model_validate_json(text),
                 Usage(input_tokens=length, output_tokens=int(output.numel())),
                 config.model or "approved-local-snapshot",
             )

@@ -46,7 +46,7 @@ def test_alembic_revision_round_trip(
         command.check(alembic_config)
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261211_0011",
+                "20261211_0012",
             )
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version",
@@ -198,7 +198,7 @@ def test_alembic_revision_round_trip(
         command.upgrade(alembic_config, "head")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261211_0011",
+                "20261211_0012",
             )
             assert inspect(connection).has_table("admins")
             assert inspect(connection).has_table("products")

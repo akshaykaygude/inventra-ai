@@ -830,3 +830,18 @@ Under active development. The FastAPI backend foundation is in place.
 ## License
 
 MIT License.
+
+## Agentic AI
+
+Install the optional agent dependencies with `python -m pip install -e ".[genai,agents]"`.
+Apply migrations to a PostgreSQL database with pgvector, then use the Admin
+API or local CLI for bounded advisory workflows.
+
+Set `INVENTRA_AGENTS_CONFIG` to `configs/agentic_ai/demo.toml` and run
+`python -m inventra_ai.agentic_ai.cli evaluate` for fictional deterministic
+routing and quantity examples.
+
+- [Architecture](docs/agentic-ai-architecture.md)
+- [API and CLI](docs/agentic-ai-api-guide.md)
+- [Human approval](docs/human-approval-workflow.md)
+- [Security](docs/agent-security-guide.md)

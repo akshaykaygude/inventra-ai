@@ -1,0 +1,2 @@
+mode = "deterministic"
+allow_external = false
