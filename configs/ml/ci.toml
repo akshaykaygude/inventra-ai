@@ -1,0 +1,7 @@
+seed = 42
+min_train_rows = 12
+min_class_rows = 2
+cv_folds = 2
+trials = 1
+threads = 1
+timeout_seconds = 20

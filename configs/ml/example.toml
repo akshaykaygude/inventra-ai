@@ -1,0 +1,11 @@
+seed = 42
+forecast_horizon = 1
+min_train_rows = 50
+min_class_rows = 5
+cv_folds = 3
+trials = 10
+threads = 1
+timeout_seconds = 120
+dataset_root = "data"
+model_root = "artifacts/models"
+tracking_root = "artifacts/experiments"

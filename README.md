@@ -749,6 +749,19 @@ classification thresholds, and the artifact root shared with DEV-018.
 [ABC-XYZ method](docs/abc-xyz-analysis.md) ·
 [Reporting guide](docs/analytics-reporting-guide.md)
 
+## Machine Learning and Predictive Intelligence
+
+Train from DEV-018 versioned datasets with `python -m inventra_ai.ml.cli`.
+The Admin-only API at `/api/v1/ml` serves advisory demand forecasts, expiry-risk
+scores, supplier delay estimates and inventory anomaly scores. An Admin must
+explicitly activate a validated version for its source.
+
+[Requirements](docs/requirements/machine-learning.md) ·
+[Architecture](docs/ml-architecture.md) ·
+[Training](docs/ml-training-guide.md) · [Models](docs/ml-model-catalog.md) ·
+[Evaluation](docs/ml-evaluation-guide.md) · [Registry](docs/ml-model-registry.md) ·
+[Prediction API](docs/ml-prediction-api-guide.md) · [Monitoring](docs/ml-monitoring-guide.md)
+
 ## Lint and Test
 
 ```powershell
