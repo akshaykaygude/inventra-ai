@@ -142,6 +142,7 @@ def predict(session, config, request, admin_id=None):
     ):
         raise Unavailable("Operational feature publication is stale")
     restored = load(config.model_root, model)
+    neural = metadata.get("framework") == "pytorch"
     run_id = uuid4()
     payload = request.model_dump(mode="json")
     payload["model_id"] = str(model["id"])
@@ -162,7 +163,13 @@ def predict(session, config, request, admin_id=None):
         try:
             rows = resolve(data.frame, contract, subject, family)
             began = monotonic()
-            score = float(scores(restored, contract, family, rows)[0])
+            if neural:
+                from inventra_ai.deep_learning.training.engine import output
+
+                tensor = restored.prepare(contract, rows, frame=data.frame)
+                score = float(output(restored.model, tensor)[0])
+            else:
+                score = float(scores(restored, contract, family, rows)[0])
             row = rows.iloc[0]
             numeric_missing = [key for key in contract.numeric if pd.isna(row[key])]
             provenance["missing_numeric_features"] = numeric_missing
@@ -205,7 +212,13 @@ def predict(session, config, request, admin_id=None):
                     threshold=metadata["threshold"],
                     movement_timestamp=row.movement_timestamp.isoformat(),
                 )
-            if family in {"expiry-risk", "supplier-delay", "anomaly"}:
+            if neural and len(request.subjects) == 1:
+                from inventra_ai.deep_learning.explainability.contributions import (
+                    explain,
+                )
+
+                result["explanation"] = explain(restored, contract, tensor)
+            elif not neural and family in {"expiry-risk", "supplier-delay", "anomaly"}:
                 result["explanation"] = local_explanation(restored, contract, rows)
         except Unavailable as error:
             result = {"status": "unavailable", "reason": str(error)}

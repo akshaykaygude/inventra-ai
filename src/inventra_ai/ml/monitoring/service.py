@@ -132,6 +132,13 @@ def monitor(session, config, source, model_id):
             new[list(contract.numeric)].isna().mean().to_dict()
         )
     restored = load(config.model_root, model)
+    neural = model["contract"].get("framework") == "pytorch"
+
+    def distribution(rows, frame):
+        if neural:
+            rows = restored.eligible_history(rows, frame)
+            return restored.predict(contract, rows, frame=frame) if len(rows) else []
+        return scores(restored, contract, family, rows) if len(rows) else []
     results["drift"] = {
         "status": "available"
         if min(len(old), len(new)) >= config.min_drift_rows
@@ -146,8 +153,8 @@ def monitor(session, config, source, model_id):
             for key in contract.categorical
         },
         "prediction": numerical_drift(
-            scores(restored, contract, family, original) if len(old) else [],
-            scores(restored, contract, family, latest) if len(new) else [],
+            distribution(original, reference.frame),
+            distribution(latest, current.frame),
             config,
         ),
     }

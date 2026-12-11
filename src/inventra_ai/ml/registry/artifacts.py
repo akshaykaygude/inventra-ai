@@ -24,15 +24,20 @@ def dependencies():
 
 
 def publish(root, model_id, model, metadata):
-    import joblib
-
     root.mkdir(parents=True, exist_ok=True)
     destination = safe_path(root, str(model_id))
     with TemporaryDirectory(prefix="staging-", dir=root) as temporary:
         stage = Path(temporary) / "version"
         stage.mkdir()
-        artifact = stage / "pipeline.joblib"
-        joblib.dump({"pipeline": model, "metadata": metadata}, artifact, compress=3)
+        artifact = stage / artifact_name(metadata)
+        if metadata.get("framework") == "pytorch":
+            from inventra_ai.deep_learning.inference.checkpoint import write
+
+            write(artifact, model, metadata)
+        else:
+            import joblib
+
+            joblib.dump({"pipeline": model, "metadata": metadata}, artifact, compress=3)
         if artifact.stat().st_size > MAX_ARTIFACT_BYTES:
             raise Unavailable("Model artifact exceeds the configured size limit")
         digest = checksum(artifact)
@@ -42,9 +47,20 @@ def publish(root, model_id, model, metadata):
     return digest
 
 
+def artifact_name(metadata):
+    framework = metadata.get("framework", "scikit-learn")
+    if framework == "pytorch":
+        return "weights.pt"
+    if framework == "scikit-learn":
+        return "pipeline.joblib"
+    raise Unavailable("Model framework is unsupported")
+
+
 def verified_bytes(root, registration):
     try:
-        artifact = safe_path(root, str(registration["id"]), "pipeline.joblib")
+        artifact = safe_path(
+            root, str(registration["id"]), artifact_name(registration["contract"])
+        )
         with artifact.open("rb") as stream:
             blob = stream.read(MAX_ARTIFACT_BYTES + 1)
         if (
@@ -58,10 +74,15 @@ def verified_bytes(root, registration):
 
 
 def load(root, registration):
-    import joblib
-
     blob = verified_bytes(root, registration)
     metadata = registration["contract"]
+    if metadata.get("framework") == "pytorch":
+        from inventra_ai.deep_learning.inference.checkpoint import restore
+
+        return restore(blob, metadata)
+
+    import joblib
+
     current = dependencies()
     if any(
         current.get(key) != value for key, value in metadata["dependencies"].items()

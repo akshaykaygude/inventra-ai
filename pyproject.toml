@@ -31,6 +31,7 @@ dependencies = [
     "openpyxl>=3.1,<4",
 ]
 [project.optional-dependencies]
+dl = ["torch>=2.6,<3", "tensorboard>=2.18,<3", "captum>=0.8,<1"]
 ml = [
     "scikit-learn>=1.6,<2",
     "joblib>=1.4,<2",

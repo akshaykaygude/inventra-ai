@@ -762,6 +762,22 @@ explicitly activate a validated version for its source.
 [Evaluation](docs/ml-evaluation-guide.md) · [Registry](docs/ml-model-registry.md) ·
 [Prediction API](docs/ml-prediction-api-guide.md) · [Monitoring](docs/ml-monitoring-guide.md)
 
+## Deep Learning and Neural Network Intelligence
+
+Train CPU-first PyTorch models with `python -m inventra_ai.deep_learning.cli`.
+Neural models reuse the ML registry, activation, prediction and monitoring routes.
+The Admin-only `/api/v1/deep-learning` endpoints expose architecture, model,
+training and comparison metadata.
+
+[Requirements](docs/requirements/deep-learning.md) ·
+[Architecture](docs/deep-learning-architecture.md) ·
+[Model catalog](docs/neural-network-model-catalog.md) ·
+[Training](docs/deep-learning-training-guide.md) ·
+[Sequences](docs/time-series-sequence-guide.md) ·
+[Comparison](docs/ml-vs-dl-comparison.md) ·
+[TensorBoard](docs/tensorboard-guide.md) ·
+[API](docs/deep-learning-api-guide.md)
+
 ## Lint and Test
 
 ```powershell

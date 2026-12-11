@@ -1,0 +1,12 @@
+seed = 42
+device = "cpu"
+sequence_length = 28
+batch_size = 32
+hidden_size = 64
+learning_rate = 0.001
+epochs = 50
+patience = 5
+dropout = 0.2
+trials = 5
+threads = 1
+workers = 0
