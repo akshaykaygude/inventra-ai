@@ -61,12 +61,13 @@ CATALOG = {
 }
 
 RULES = (
+    (r"^\s*(help|what can you do)\b", "help"),
     (r"\b(policy|sop|manual|guideline|fefo)\b", None),
     (r"\b(forecast|predicted demand)\b", "demand"),
     (r"\b(predicted expiry|expiry risk)\b", "expiry-risk"),
     (r"\b(predicted delay|predict.*supplier)\b", "supplier-delay"),
     (r"\b(anomaly|flagged)\b", "anomaly"),
-    (r"\blow[- ]stock\b", "low-stock"),
+    (r"\blow(?:[- ]| in )stock\b", "low-stock"),
     (r"\b(slow[- ]moving)\b", "inventory/slow-moving"),
     (r"\b(expire|expiry exposure|expiring)\b", "expiry/calendar"),
     (r"\bwarehouses?\b.*\bbatch\b", "inventory-batches"),

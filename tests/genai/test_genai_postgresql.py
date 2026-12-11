@@ -59,6 +59,14 @@ def test_genai_versioned_hybrid_assistant(
     output = answer.json()
     assert output["status"] == "answered", output
     assert "30 days" in output["answer"]
+    help_output = client.post(
+        ROOT + "/assistant/chat",
+        json={
+            **SOURCE,
+            "question": "What can you do?",
+        },
+    ).json()
+    assert help_output["status"] == "help" and help_output["provider"] is None
     answer_id = output["conversation_id"]
     messages = client.get(ROOT + f"/conversations/{answer_id}/messages", params=SOURCE)
     assert len(messages.json()["items"]) == 2

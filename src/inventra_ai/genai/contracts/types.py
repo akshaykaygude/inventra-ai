@@ -110,7 +110,9 @@ class Answer(Payload):
     id: UUID
     conversation_id: UUID
     source_type: Source
-    status: Literal["answered", "abstained", "provider_unavailable", "citation_failed"]
+    status: Literal[
+        "answered", "abstained", "provider_unavailable", "citation_failed", "help"
+    ]
     provider: str | None
     model: str | None
     answer: str

@@ -68,60 +68,70 @@ def answer(session, factory, config, actor, chat, timezone):
     details, limitations, validated = {}, [], []
     structured = {}
     status, model, usage, provider = "abstained", None, Usage(), None
+    fallback = "I do not have a verified answer from the available evidence."
     try:
         report = intent(chat)
-        chat = resolve_filters(chat)
-        doc_evidence = []
-        if chat.knowledge_base_id:
-            try:
-                doc_evidence, details = retrieve(
-                    session,
-                    config,
-                    actor,
-                    Search(
-                        source_type=source,
-                        knowledge_base_id=chat.knowledge_base_id,
-                        query=chat.question[:1000],
-                    ),
-                    "hybrid",
-                )
-            except Unavailable as error:
-                limitations.append(str(error))
-                details["retrieval_failed"] = True
-        if report:
-            business = evidence_for(factory, chat, report, actor, timezone)
-            structured[str(business.id)] = {
-                "data": business.metadata["structured"],
-                "source_type": source,
-                "reference": {
-                    key: val
-                    for key, val in business.metadata.items()
-                    if key != "structured"
-                },
-            }
-            evidence = [business, *doc_evidence]
-        else:
-            evidence = doc_evidence
-        messages, evidence = build(chat.question, evidence, previous, report, config)
-        if not evidence:
-            raise Unavailable("Insufficient relevant evidence for this question")
-        began = perf_counter()
-        provider = config.provider
-        try:
-            validated, usage, model, citation_failure = generate_claims(
-                config, source, messages, evidence, chat.question
+        if report == "help":
+            status = "help"
+            fallback = (
+                "Ask about an authorized document, inventory record, report or "
+                "prediction. Include a source and any required identifier or dates."
             )
-        except Unavailable:
-            status = "provider_unavailable"
-            raise
-        finally:
-            details["generation_ms"] = (perf_counter() - began) * 1000
-        if citation_failure:
-            status = "citation_failed"
-            raise Unavailable(citation_failure)
-        if not validated:
-            raise Unavailable("Provider found insufficient evidence to answer")
-        status = "answered"
+        else:
+            chat = resolve_filters(chat)
+            doc_evidence = []
+            if chat.knowledge_base_id:
+                try:
+                    doc_evidence, details = retrieve(
+                        session,
+                        config,
+                        actor,
+                        Search(
+                            source_type=source,
+                            knowledge_base_id=chat.knowledge_base_id,
+                            query=chat.question[:1000],
+                        ),
+                        "hybrid",
+                    )
+                except Unavailable as error:
+                    limitations.append(str(error))
+                    details["retrieval_failed"] = True
+            if report:
+                business = evidence_for(factory, chat, report, actor, timezone)
+                structured[str(business.id)] = {
+                    "data": business.metadata["structured"],
+                    "source_type": source,
+                    "reference": {
+                        key: val
+                        for key, val in business.metadata.items()
+                        if key != "structured"
+                    },
+                }
+                evidence = [business, *doc_evidence]
+            else:
+                evidence = doc_evidence
+            messages, evidence = build(
+                chat.question, evidence, previous, report, config
+            )
+            if not evidence:
+                raise Unavailable("Insufficient relevant evidence for this question")
+            began = perf_counter()
+            provider = config.provider
+            try:
+                validated, usage, model, citation_failure = generate_claims(
+                    config, source, messages, evidence, chat.question
+                )
+            except Unavailable:
+                status = "provider_unavailable"
+                raise
+            finally:
+                details["generation_ms"] = (perf_counter() - began) * 1000
+            if citation_failure:
+                status = "citation_failed"
+                raise Unavailable(citation_failure)
+            if not validated:
+                raise Unavailable("Provider found insufficient evidence to answer")
+            status = "answered"
     except Unavailable as error:
         limitations.append(str(error))
     citations = [
@@ -177,7 +187,7 @@ def answer(session, factory, config, actor, chat, timezone):
         "model": model,
         "answer": "\n".join(claim.quotation for claim, _ in validated)
         if validated
-        else "I do not have a verified answer from the available evidence.",
+        else fallback,
         "citations": citations,
         "structured": structured,
         "advisory": True,
