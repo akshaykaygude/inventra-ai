@@ -11,6 +11,7 @@ from inventra_ai.api.v1.data_engineering import router as data_engineering_route
 from inventra_ai.api.v1.expiry import router as expiry_router
 from inventra_ai.api.v1.health import router as health_router
 from inventra_ai.api.v1.inventory import router as inventory_router
+from inventra_ai.api.v1.ml import router as ml_router
 from inventra_ai.api.v1.order_reports import router as order_reports_router
 from inventra_ai.api.v1.products import router as products_router
 from inventra_ai.api.v1.purchase_orders import router as purchase_orders_router
@@ -46,3 +47,4 @@ router.include_router(sales_orders_router)
 router.include_router(order_reports_router)
 router.include_router(data_engineering_router)
 router.include_router(analytics_router)
+router.include_router(ml_router)
