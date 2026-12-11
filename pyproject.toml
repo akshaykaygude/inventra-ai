@@ -29,8 +29,25 @@ dependencies = [
     "plotly>=6,<7",
     "scipy>=1.13,<2",
     "openpyxl>=3.1,<4",
+    "pgvector>=0.3,<1",
 ]
 [project.optional-dependencies]
+genai = [
+    "openai>=1.68,<3",
+    "langchain>=1,<2",
+    "langchain-core>=1,<2",
+    "langchain-openai>=1,<2",
+    "langchain-text-splitters>=1,<2",
+    "pymupdf>=1.26,<2",
+    "python-docx>=1.1,<2",
+]
+genai-local = [
+    "langchain-huggingface>=1,<2",
+    "transformers>=4.50,<6",
+    "sentence-transformers>=4,<6",
+    "tokenizers>=0.21,<1",
+]
+rag-eval = ["ragas>=0.3,<1"]
 dl = ["torch>=2.6,<3", "tensorboard>=2.18,<3", "captum>=0.8,<1"]
 ml = [
     "scikit-learn>=1.6,<2",

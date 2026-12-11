@@ -1,0 +1,9 @@
+provider = "disabled"
+embedding_provider = "demo"
+demo_enabled = false
+allow_external = false
+allow_operational_external = false
+dimension = 384
+chunk_tokens = 500
+overlap_tokens = 75
+top_k = 5

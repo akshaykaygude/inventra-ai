@@ -1,0 +1,4 @@
+provider = "demo"
+embedding_provider = "demo"
+demo_enabled = true
+dimension = 384
