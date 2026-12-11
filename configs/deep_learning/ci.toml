@@ -1,0 +1,7 @@
+sequence_length = 7
+hidden_size = 8
+epochs = 3
+patience = 2
+trials = 1
+min_samples = 12
+min_class_rows = 2

@@ -24,6 +24,7 @@ def track(config, run_id, family, source, report, metadata):
             "inventra.training_run_id": str(run_id),
             "inventra.source": source,
             "inventra.dataset_version": report["dataset_version"],
+            "inventra.framework": metadata.get("framework", "scikit-learn"),
         },
     )
     tracking_id = run.info.run_id

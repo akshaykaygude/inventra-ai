@@ -56,7 +56,7 @@ def model_view(row):
         "contract": {
             key: value
             for key, value in row["contract"].items()
-            if key not in {"configuration", "dependencies"}
+            if key not in {"configuration", "dependencies", "preprocessing"}
         }
     }
 
