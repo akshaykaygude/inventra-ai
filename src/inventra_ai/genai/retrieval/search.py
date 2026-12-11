@@ -2,7 +2,7 @@
 
 import re
 from functools import lru_cache
-from time import monotonic
+from time import perf_counter
 
 from sqlalchemy import case, func, literal_column, or_, select
 
@@ -161,7 +161,7 @@ def rerank(config, question, rows):
 
 
 def retrieve(session, config, actor, request, mode):
-    started = monotonic()
+    started = perf_counter()
     owned_kb(session, actor, request.source_type, request.knowledge_base_id)
     query = scope(request)
     groups = []
@@ -203,7 +203,7 @@ def retrieve(session, config, actor, request, mode):
             )
         )
     return evidence, {
-        "retrieval_ms": (monotonic() - started) * 1000,
+        "retrieval_ms": (perf_counter() - started) * 1000,
         "reranking": reranked,
         "documents": len(evidence),
     }

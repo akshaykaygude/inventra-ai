@@ -1,6 +1,6 @@
 """Deterministic orchestration with scoped retrieval and verified excerpts."""
 
-from time import monotonic
+from time import perf_counter
 from uuid import uuid4
 
 from sqlalchemy import insert
@@ -53,7 +53,7 @@ def generate_claims(config, source, messages, evidence, question):
 
 
 def answer(session, factory, config, actor, chat, timezone):
-    started = monotonic()
+    started = perf_counter()
     source = chat.source_type
     throttle(session, config, actor, source)
     conversation = (
@@ -105,7 +105,7 @@ def answer(session, factory, config, actor, chat, timezone):
         messages, evidence = build(chat.question, evidence, previous, report, config)
         if not evidence:
             raise Unavailable("Insufficient relevant evidence for this question")
-        began = monotonic()
+        began = perf_counter()
         provider = config.provider
         try:
             validated, usage, model, citation_failure = generate_claims(
@@ -115,7 +115,7 @@ def answer(session, factory, config, actor, chat, timezone):
             status = "provider_unavailable"
             raise
         finally:
-            details["generation_ms"] = (monotonic() - began) * 1000
+            details["generation_ms"] = (perf_counter() - began) * 1000
         if citation_failure:
             status = "citation_failed"
             raise Unavailable(citation_failure)
@@ -138,7 +138,7 @@ def answer(session, factory, config, actor, chat, timezone):
     ]
     details |= {
         "status": status,
-        "request_ms": (monotonic() - started) * 1000,
+        "request_ms": (perf_counter() - started) * 1000,
         "citation_count": len(citations),
         "prompt_version": VERSION,
     }

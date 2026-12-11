@@ -14,6 +14,7 @@ from inventra_ai.genai.config import GenAIConfig
 from inventra_ai.genai.contracts.types import Claim, Evidence, Generated, Unavailable
 from inventra_ai.genai.documents.parsing import parse, title_and_format
 from inventra_ai.genai.embeddings.vectors import embed, validate_vectors
+from inventra_ai.genai.evaluation.suite import score
 from inventra_ai.genai.prompts.templates import build, validate
 from inventra_ai.genai.providers.adapters import generate
 from inventra_ai.genai.retrieval.search import fuse
@@ -123,6 +124,11 @@ def test_prompt_excludes_injection_and_rejects_fabricated_or_changed_numbers():
 def test_rank_fusion_deduplicates_candidates():
     first, second = {"id": uuid4()}, {"id": uuid4()}
     assert [entry for entry, _ in fuse([[first, second], [second]])] == [second, first]
+    assert score(["duplicate", "duplicate", "target"], ["target"], 3) == {
+        "recall_at_k": 1.0,
+        "precision_at_k": 1 / 3,
+        "reciprocal_rank": 1 / 3,
+    }
 
 
 def test_local_missing_weights_and_cloud_timeout(monkeypatch):

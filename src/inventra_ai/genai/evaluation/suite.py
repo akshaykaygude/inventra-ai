@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 from statistics import mean
-from time import monotonic
+from time import perf_counter
 from uuid import uuid4
 
 from pydantic import Field
@@ -34,15 +34,17 @@ def read_cases(path: Path):
 
 
 def score(titles, expected, k):
-    unique = list(dict.fromkeys(titles[:k]))
     relevant = set(expected)
     if not relevant:
         return None
-    positions = [i for i, item in enumerate(unique, 1) if item in relevant]
+    positions = {}
+    for rank, item in enumerate(titles[:k], 1):
+        if item in relevant:
+            positions.setdefault(item, rank)
     return {
         "recall_at_k": len(positions) / len(relevant),
         "precision_at_k": len(positions) / k,
-        "reciprocal_rank": 1 / positions[0] if positions else 0.0,
+        "reciprocal_rank": 1 / min(positions.values()) if positions else 0.0,
     }
 
 
@@ -82,7 +84,7 @@ def evaluate(factory, config, actor, kb_id, cases, timezone):
             },
         }
     for case in cases:
-        started = monotonic()
+        started = perf_counter()
         with factory.begin() as session:
             response = answer(
                 session,
@@ -110,7 +112,7 @@ def evaluate(factory, config, actor, kb_id, cases, timezone):
                     if case.expected_excerpt
                     else None
                 ),
-                "end_to_end_ms": (monotonic() - started) * 1000,
+                "end_to_end_ms": (perf_counter() - started) * 1000,
             }
         )
     numeric = [
