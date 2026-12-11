@@ -10,6 +10,7 @@ from inventra_ai.api.v1.customers import router as customers_router
 from inventra_ai.api.v1.data_engineering import router as data_engineering_router
 from inventra_ai.api.v1.deep_learning import router as deep_learning_router
 from inventra_ai.api.v1.expiry import router as expiry_router
+from inventra_ai.api.v1.genai import router as genai_router
 from inventra_ai.api.v1.health import router as health_router
 from inventra_ai.api.v1.inventory import router as inventory_router
 from inventra_ai.api.v1.ml import router as ml_router
@@ -50,3 +51,4 @@ router.include_router(data_engineering_router)
 router.include_router(analytics_router)
 router.include_router(ml_router)
 router.include_router(deep_learning_router)
+router.include_router(genai_router)

@@ -778,6 +778,25 @@ training and comparison metadata.
 [TensorBoard](docs/tensorboard-guide.md) ·
 [API](docs/deep-learning-api-guide.md)
 
+## Generative AI and RAG
+
+Install `.[genai]` for knowledge ingestion and retrieval. PostgreSQL requires
+the pgvector extension for the GenAI migration. Configure an explicit provider
+through `INVENTRA_GENAI_CONFIG`. The assistant uses active Admin authorization,
+private knowledge bases, and read-only inventory and analytical evidence.
+
+[Requirements](docs/requirements/genai-rag.md) ·
+[Architecture](docs/genai-architecture.md) ·
+[RAG](docs/rag-architecture.md) ·
+[Knowledge bases](docs/knowledge-base-guide.md) ·
+[Ingestion](docs/document-ingestion-guide.md) ·
+[Vector retrieval](docs/embedding-vectorstore-guide.md) ·
+[Prompts](docs/prompt-engineering-guide.md) ·
+[API](docs/ai-assistant-api-guide.md) ·
+[Evaluation](docs/rag-evaluation-guide.md) ·
+[Security](docs/genai-security-guide.md) ·
+[Monitoring](docs/genai-monitoring-guide.md)
+
 ## Lint and Test
 
 ```powershell

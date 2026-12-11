@@ -46,7 +46,7 @@ def test_alembic_revision_round_trip(
         command.check(alembic_config)
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261211_0010",
+                "20261211_0011",
             )
             assert set(inspect(connection).get_table_names()) == {
                 "alembic_version",
@@ -102,6 +102,14 @@ def test_alembic_revision_round_trip(
                     for entry in database.get_unique_constraints(table)
                 ]
 
+        command.downgrade(alembic_config, "20261211_0010")
+        with postgres_engine.connect() as connection:
+            assert "genai" not in inspect(connection).get_schema_names()
+            assert connection.scalar(
+                text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")
+            )
+        command.upgrade(alembic_config, "head")
+        command.check(alembic_config)
         command.downgrade(alembic_config, "20261210_0009")
         with postgres_engine.connect() as connection:
             assert "ml" not in inspect(connection).get_schema_names()
@@ -190,7 +198,7 @@ def test_alembic_revision_round_trip(
         command.upgrade(alembic_config, "head")
         with postgres_engine.connect() as connection:
             assert MigrationContext.configure(connection).get_current_heads() == (
-                "20261211_0010",
+                "20261211_0011",
             )
             assert inspect(connection).has_table("admins")
             assert inspect(connection).has_table("products")
