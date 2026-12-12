@@ -1216,3 +1216,41 @@ tbody tr:hover {
   color: var(--muted);
   font-size: 11px;
 }
+
+.boxplot {
+  display: block;
+  max-width: 100%;
+  width: 370px;
+  margin: 12px auto;
+}
+.heatmap td {
+  text-align: center;
+}
+.published-charts h3 {
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.dashboard-activity {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  margin-top: 17px;
+}
+.activity-list {
+  padding: 0 18px 12px;
+  margin: 0;
+  list-style: none;
+}
+.activity-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.activity-list li span {
+  overflow-wrap: anywhere;
+}

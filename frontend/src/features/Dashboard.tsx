@@ -78,6 +78,15 @@ export default function Dashboard() {
     page_size: 1,
   });
   const pending = useMetric("/automation/monitoring/summary", true, { source });
+  const recent = useMetric("/stock-transactions", commercial, { page_size: 5 });
+  const orders = useMetric("/purchase-orders", commercial, { page_size: 5 });
+  const recommendations = useMetric("/agents/recommendations", true, {
+    source_type: source.toUpperCase(),
+    page_size: 5,
+  });
+  const intelligence = useMetric("/ml/summary", true, {
+    source_type: source.toUpperCase(),
+  });
   const data = row(dashboard.data?.data);
   const freshness = row(dashboard.data?.freshness);
   const trend = rows(data.sales_trend);
@@ -406,6 +415,87 @@ export default function Dashboard() {
             </table>
           </div>
         )}
+      </section>
+      <section className="dashboard-activity" aria-label="Operational activity">
+        {[
+          {
+            title: "Recent stock activity",
+            link: "/inventory/transactions",
+            query: recent,
+            enabled: commercial,
+            name: "transaction_number",
+            status: "transaction_type",
+          },
+          {
+            title: "Purchase order status",
+            link: "/purchase-orders",
+            query: orders,
+            enabled: commercial,
+            name: "order_number",
+            status: "status",
+          },
+          {
+            title: "AI recommendations",
+            link: "/approvals",
+            query: recommendations,
+            enabled: true,
+            name: "requirement_key",
+            status: "status",
+          },
+        ].map(({ title, link, query, enabled, name, status }) => (
+          <section className="card" key={link}>
+            <div className="panel-header">
+              <h2>{title}</h2>
+              <Link aria-label={"Open " + title} to={link}>
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+            {!enabled ? (
+              <Empty title="Operational view" />
+            ) : query.isPending ? (
+              <Loading />
+            ) : query.isError ? (
+              <Problem error={query.error} />
+            ) : rows(query.data?.items).length === 0 ? (
+              <Empty />
+            ) : (
+              <ul className="activity-list">
+                {rows(query.data?.items).map((item, i) => (
+                  <li key={scalar(item.id ?? i)}>
+                    <span>{scalar(item[name])}</span>
+                    <Badge value={item[status]} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+        <section className="card">
+          <div className="panel-header">
+            <h2>Model registry</h2>
+            <Link aria-label="Open model registry" to="/ml">
+              <ArrowRight size={16} />
+            </Link>
+          </div>
+          {intelligence.isPending ? (
+            <Loading />
+          ) : intelligence.isError ? (
+            <Problem error={intelligence.error} />
+          ) : Object.keys(row(intelligence.data?.model_counts)).length === 0 ? (
+            <Empty title="No registered models" />
+          ) : (
+            <ul className="activity-list">
+              {Object.entries(row(intelligence.data?.model_counts)).map(
+                ([family, count]) => (
+                  <li key={family}>
+                    <span>{family}</span>
+                    <b>{scalar(count)}</b>
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </section>
       </section>
     </>
   );

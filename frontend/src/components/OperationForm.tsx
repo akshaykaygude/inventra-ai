@@ -213,7 +213,7 @@ export function OperationForm({
           kind="primary"
           disabled={formState.isSubmitting || done || (confirm && !verified)}
         >
-          {formState.isSubmitting ? "Submitting…" : action.title}
+          {formState.isSubmitting ? "Submittingâ€¦" : action.title}
         </Button>
       </div>
     </form>
@@ -227,10 +227,11 @@ function FieldInput({
   field: Field;
   register: UseFormRegisterReturn;
 }) {
+  const accessibleName = label(field.name) + (field.required ? " *" : "");
   if (field.values || field.kind === "boolean")
     return (
-      <select {...register}>
-        <option value="">Select…</option>
+      <select aria-label={accessibleName} {...register}>
+        <option value="">Selectâ€¦</option>
         {(field.values ?? ["true", "false"]).map((value) => (
           <option key={value} value={value}>
             {label(value)}
@@ -241,14 +242,16 @@ function FieldInput({
   if (field.kind === "array" || field.kind === "object")
     return (
       <textarea
+        aria-label={accessibleName}
         rows={4}
-        placeholder={field.kind === "array" ? "[ … ]" : "{ … }"}
+        placeholder={field.kind === "array" ? "[ â€¦ ]" : "{ â€¦ }"}
         spellCheck={false}
         {...register}
       />
     );
   return (
     <input
+      aria-label={accessibleName}
       type={
         field.kind === "date"
           ? "date"
