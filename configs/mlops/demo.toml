@@ -1,0 +1,8 @@
+# Provisional fictional review only
+minimum = 30
+max_days = 30
+[metrics]
+demand = "mae"
+supplier-delay = "mae"
+expiry-risk = "pr_auc"
+anomaly = "pr_auc"

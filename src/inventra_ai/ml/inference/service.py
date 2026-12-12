@@ -12,7 +12,12 @@ from sqlalchemy import insert, select
 
 from inventra_ai.data_engineering.features.temporal import calendar, daily_windows
 from inventra_ai.ml.config import Family, Source
-from inventra_ai.ml.datasets.load import Unavailable, eligible, load_dataset
+from inventra_ai.ml.datasets.load import (
+    Unavailable,
+    check_compatibility,
+    eligible,
+    load_dataset,
+)
 from inventra_ai.ml.registry.artifacts import load
 from inventra_ai.ml.registry.service import active_model, get_model
 from inventra_ai.ml.registry.tables import (
@@ -127,14 +132,7 @@ def predict(session, config, request, admin_id=None):
     data = load_dataset(session, config, family, source)
     contract = data.contract
     metadata = model["contract"]
-    if (
-        metadata["schema_version"] != data.registration["schema_version"]
-        or metadata["numeric"] != list(contract.numeric)
-        or metadata["categorical"] != list(contract.categorical)
-        or metadata.get("source_identity")
-        != data.registration["manifest"]["provenance"].get("source_identity")
-    ):
-        raise Unavailable("Published features are incompatible with this model")
+    check_compatibility(data, metadata)
     now = datetime.now(UTC)
     manifest = data.registration["manifest"]
     if source == "OPERATIONAL" and (

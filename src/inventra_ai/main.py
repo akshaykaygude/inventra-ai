@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -37,6 +38,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = settings
     application.include_router(v1_router, prefix=settings.api_v1_prefix)
     configure_auth_openapi(application, settings.api_v1_prefix)
+    if os.getenv("INVENTRA_METRICS") == "1":
+        from inventra_ai.telemetry import instrument
+
+        instrument(application)
     return application
 
 

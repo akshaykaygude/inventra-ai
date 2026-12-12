@@ -221,3 +221,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+/deployment/private/
+/backups/
+*.dump
+*.safetensors
+*.pt
+*.joblib
+*.parquet
+*.onnx
+*.ckpt
+*.sbom.json
+/fixture-definition.json
+/artifacts/**
+!/artifacts/**/
+!/artifacts/**/.gitignore
+/data/**
+!/data/**/
+!/data/**/.gitignore
+!/data/**/*.dvc

@@ -218,6 +218,12 @@ def monitor(session, config, source, model_id):
         results["performance"]["mode"] = (
             "synthetic_replay" if source == "SYNTHETIC" else "prospective"
         )
+    from inventra_ai.ml.proposals import retraining
+
+    recent = latest[contract.day] > reference.frame[contract.day].max()
+    results["retraining_review"] = retraining(
+        results, config.min_drift_rows, int(recent.sum())
+    )
     return save(session, model_id, results)
 
 

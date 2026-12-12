@@ -2,6 +2,13 @@
 
 AI-Powered Inventory Management & Expiry Intelligence System.
 
+For DEV-026 see [private Docker setup](docs/docker-setup-guide.md),
+[deployment architecture](docs/deployment-architecture.md),
+[MLOps and training](docs/mlops-architecture.md),
+[release and recovery](docs/deployment-runbook.md) and
+[verification scope](docs/project-final-report.md). This is a portfolio prototype.
+Read the [outstanding acceptance items](docs/project-limitations.md) before use.
+
 ## Overview
 
 Inventra AI is an intelligent inventory management platform designed for pharmaceutical and e-commerce industries.

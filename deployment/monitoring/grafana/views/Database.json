@@ -1,0 +1,29 @@
+{
+  "uid": "inventra-2",
+  "title": "Inventra Database",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "inventra_database_up",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "inventra"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "inventra_database_up"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      }
+    }
+  ]
+}

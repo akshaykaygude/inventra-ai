@@ -26,6 +26,17 @@ class Dataset:
     frame: pd.DataFrame
 
 
+def check_compatibility(data, metadata):
+    if (
+        metadata.get("schema_version") != data.registration["schema_version"]
+        or metadata.get("numeric") != list(data.contract.numeric)
+        or metadata.get("categorical") != list(data.contract.categorical)
+        or metadata.get("source_identity")
+        != data.registration["manifest"]["provenance"].get("source_identity")
+    ):
+        raise Unavailable("Published features are incompatible with this model")
+
+
 def load_dataset(session, config, family, source, version=None):
     contract = CONTRACTS[family]
     columns = dataset_versions.c

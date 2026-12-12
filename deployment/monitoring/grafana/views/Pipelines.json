@@ -1,0 +1,50 @@
+{
+  "uid": "inventra-4",
+  "title": "Inventra Pipelines",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "inventra_runs{kind=\"pipeline\"}",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "inventra"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "inventra_runs{kind=\"pipeline\"}"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      }
+    },
+    {
+      "id": 2,
+      "title": "time() - (inventra_publication_timestamp_seconds > 0)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "inventra"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - (inventra_publication_timestamp_seconds > 0)"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      }
+    }
+  ]
+}

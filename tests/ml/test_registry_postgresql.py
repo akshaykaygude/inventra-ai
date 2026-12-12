@@ -148,6 +148,13 @@ def test_registry_activation_inference_immutability_and_isolation(
             )
             == 1
         )
+    # Replace then roll back explicitly through the authenticated lifecycle API.
+    for record in (registered[0], registered[1], registered[0]):
+        restored = client.post(
+            f"{ROOT}/models/{record['id']}/activate",
+            params={"source_type": "SYNTHETIC"},
+        )
+        assert restored.status_code == 200
     response = client.post(ROOT + "/predict/demand", json=payload)
     assert response.status_code == 200, response.text
     assert response.json()["items"][0]["result"]["predicted_demand"] == row.demand_lag_1
@@ -178,3 +185,4 @@ def test_registry_activation_inference_immutability_and_isolation(
     )
     with pytest.raises(Unavailable, match="integrity"):
         load(model_root, model)
+    assert client.post(url, params={"source_type": "SYNTHETIC"}).status_code == 409

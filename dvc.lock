@@ -1,0 +1,22 @@
+schema: '2.0'
+stages:
+  definition:
+    cmd: python deployment/scripts/dataset.py
+    deps:
+    - path: configs/data_engineering/example.toml
+      hash: md5
+      md5: 744fac3a800d91464f59cb69da693a23
+      size: 261
+    - path: deployment/scripts/dataset.py
+      hash: md5
+      md5: fb68b61c7c68ee192d3a0d21189406b5
+      size: 1690
+    - path: src/inventra_ai/data_engineering/synthetic/generator.py
+      hash: md5
+      md5: e971136b4ffb5d33493f55a01925c5c8
+      size: 15779
+    outs:
+    - path: fixture-definition.json
+      hash: md5
+      md5: 6440dab69a470ff220abc255f70182d6
+      size: 696

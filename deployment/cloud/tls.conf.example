@@ -1,0 +1,5 @@
+# At the trusted ingress only. Supply real certificates before enabling.
+listen 443 ssl;
+ssl_certificate /run/secrets/fullchain.pem;
+ssl_certificate_key /run/secrets/privkey.pem;
+ssl_protocols TLSv1.2 TLSv1.3;

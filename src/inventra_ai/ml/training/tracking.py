@@ -1,6 +1,8 @@
 """Local MLflow tracking for reproducible training reports."""
 
+import hashlib
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -10,13 +12,20 @@ def track(config, run_id, family, source, report, metadata):
 
     root = config.tracking_root.resolve()
     root.mkdir(parents=True, exist_ok=True)
-    client = MlflowClient(tracking_uri="sqlite:///" + (root / "tracking.db").as_posix())
+    remote = os.getenv("INVENTRA_TRACKING")
+    if remote and remote != "http://mlflow:5000":
+        raise ValueError("Unsupported internal tracking destination")
+    client = MlflowClient(
+        tracking_uri=remote or "sqlite:///" + (root / "tracking.db").as_posix()
+    )
     name = f"inventra-{source.lower()}-{family}"
     experiment = client.get_experiment_by_name(name)
     experiment_id = (
         experiment.experiment_id
         if experiment
-        else client.create_experiment(name, artifact_location=(root / name).as_uri())
+        else client.create_experiment(
+            name, artifact_location=None if remote else (root / name).as_uri()
+        )
     )
     run = client.create_run(
         experiment_id,
@@ -48,6 +57,10 @@ def track(config, run_id, family, source, report, metadata):
             file = Path(folder) / "evaluation.json"
             file.write_text(
                 json.dumps({"report": report, "model": metadata}), encoding="utf-8"
+            )
+            client.set_tag(
+                tracking_id, "inventra.report_sha256",
+                hashlib.sha256(file.read_bytes()).hexdigest(),
             )
             client.log_artifact(tracking_id, str(file))
     except Exception:

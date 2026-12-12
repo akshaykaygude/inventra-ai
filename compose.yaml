@@ -1,0 +1,149 @@
+name: inventra-demo
+x-default: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+  mem_limit: 1g
+  networks: [private]
+x-postgres: &pg
+  <<: *defaults
+  image: pgvector/pgvector:pg16
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 5s
+    retries: 20
+x-app: &app
+  <<: *defaults
+  build: {context: ., dockerfile: deployment/docker/backend.Dockerfile}
+  image: ${BACKEND_IMAGE:-inventra-backend:local}
+  mem_limit: 4g
+  stop_grace_period: 35s
+  environment: &env
+    INVENTRA_DATABASE_URL: postgresql+psycopg://inventra:${DB_PASSWORD:?required}@db/inventra
+    INVENTRA_JWT_SECRET_KEY: ${JWT_SECRET:?required}
+    INVENTRA_AUTOMATION_ENABLED: "false"
+    INVENTRA_AUTOMATION_EXTERNAL_DELIVERY: "false"
+    INVENTRA_GENAI_CONFIG: /app/configs/genai/demo.toml
+    INVENTRA_METRICS: "1"
+services:
+  db:
+    <<: *pg
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?required}
+      APP_PASSWORD: ${DB_PASSWORD:?required}
+      POSTGRES_DB: inventra
+    volumes: [postgres:/var/lib/postgresql/data, ./deployment/docker/init.sql:/docker-entrypoint-initdb.d/01.sql:ro]
+  migrate:
+    <<: *app
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+    healthcheck: {disable: true}
+    command: ["python", "migrate.py"]
+  api:
+    <<: *app
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    volumes: [models:/app/artifacts/models:ro, datasets:/app/data]
+  web:
+    <<: *defaults
+    image: ${FRONTEND_IMAGE:-inventra-web:local}
+    build: {context: ., dockerfile: deployment/docker/frontend.Dockerfile}
+    networks: [private, edge]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      api: {condition: service_healthy}
+  trainer:
+    <<: *app
+    profiles: [training]
+    restart: "no"
+    command: ["python", "-m", "inventra_ai.ml.cli", "--help"]
+    environment:
+      <<: *env
+      INVENTRA_TRACKING: http://mlflow:5000
+    healthcheck: {disable: true}
+    volumes: [models:/app/artifacts/models, datasets:/app/data]
+  mlflow:
+    <<: *defaults
+    profiles: [training]
+    image: ghcr.io/mlflow/mlflow:v3.18.1
+    mem_limit: 3g
+    environment:
+      MLFLOW_DISABLE_TELEMETRY: "true"
+      OPENBLAS_NUM_THREADS: "1"
+    command: ["mlflow","server","--host","0.0.0.0","--port","5000","--workers","1","--allowed-hosts","mlflow:5000,127.0.0.1:5000","--backend-store-uri","sqlite:////tracking/runs.db","--artifacts-destination","/tracking/files"]
+    volumes: [tracking:/tracking]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4)"]
+      start_period: 45s
+      interval: 10s
+      timeout: 6s
+      retries: 8
+  prometheus:
+    <<: *defaults
+    profiles: [monitoring]
+    image: prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=14d"]
+    volumes: [metrics:/prometheus, ./deployment/monitoring/prometheus:/etc/prometheus:ro]
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://127.0.0.1:9090/-/ready"]
+  grafana:
+    <<: *defaults
+    profiles: [monitoring]
+    networks: [private, edge]
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?required}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: [grafana:/var/lib/grafana, ./deployment/monitoring/grafana:/etc/grafana/provisioning:ro]
+    depends_on:
+      prometheus: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://127.0.0.1:3000/api/health"]
+  workflow-db:
+    <<: *pg
+    profiles: [automation]
+    environment:
+      POSTGRES_DB: workflows
+      POSTGRES_USER: workflows
+      POSTGRES_PASSWORD: ${WORKFLOW_PASSWORD:?required}
+    volumes: [workflowdb:/var/lib/postgresql/data]
+  n8n:
+    <<: *defaults
+    profiles: [automation]
+    networks: [private, edge]
+    image: docker.n8n.io/n8nio/n8n:3.5.6
+    ports: ["127.0.0.1:5678:5678"]
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: workflow-db
+      DB_POSTGRESDB_DATABASE: workflows
+      DB_POSTGRESDB_USER: workflows
+      DB_POSTGRESDB_PASSWORD: ${WORKFLOW_PASSWORD:?required}
+      N8N_ENCRYPTION_KEY: ${N8N_KEY:?required}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      GENERIC_TIMEZONE: Asia/Kolkata
+    volumes: [n8n:/home/node/.n8n]
+    depends_on:
+      workflow-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://127.0.0.1:5678/healthz"]
+networks:
+  private: {internal: true}
+  edge: {}
+volumes:
+  postgres: {}
+  datasets: {}
+  models: {}
+  tracking: {}
+  metrics: {}
+  grafana: {}
+  workflowdb: {}
+  n8n: {}
