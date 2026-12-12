@@ -845,3 +845,10 @@ routing and quantity examples.
 - [API and CLI](docs/agentic-ai-api-guide.md)
 - [Human approval](docs/human-approval-workflow.md)
 - [Security](docs/agent-security-guide.md)
+
+## Automation workflows
+
+See the [automation architecture](docs/automation-architecture.md),
+[n8n setup](docs/n8n-setup-guide.md), [workflow catalog](docs/n8n-workflow-catalog.md),
+and [runbook](docs/automation-runbook.md). The ten n8n exports are inactive
+by default. Backend enablement and n8n activation are separate controls.

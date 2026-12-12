@@ -32,6 +32,7 @@ dependencies = [
     "pgvector>=0.3,<1",
 ]
 [project.optional-dependencies]
+automation = []
 genai = [
     "openai>=1.68,<3",
     "langchain>=1,<2",
