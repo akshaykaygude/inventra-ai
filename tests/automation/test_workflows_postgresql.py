@@ -1,5 +1,6 @@
 """Exercise the automation router over fictional business records."""
 
+from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
@@ -79,9 +80,15 @@ def test_admin_workflows_and_business_boundaries(client, monkeypatch):
         replay = client.post(path + "/run", json=request, headers=headers).json()
         assert replay["id"] == run["id"]
         ids[identifier] = run
+        started = datetime.fromisoformat(run["started_at"])
+        finished = datetime.fromisoformat(run["finished_at"])
+        elapsed_ms = (finished - started).total_seconds() * 1000
+        item_count = len(run["result"].get("items", []))
+        print(f"{identifier} {run['status']} {elapsed_ms:.1f}ms items={item_count}")
     low = ids["WF-001"]["result"]["items"][0]
     assert Decimal(str(low["eligible_quantity"])) == 20
     assert Decimal(str(low["blocked_quantity"])) == 90
+    assert Decimal(str(low["incoming_quantity"])) == 30
     assert ids["WF-002"]["result"]["items"][0]["batch_id"] == held
     assert ids["WF-003"]["result"]["agent_status"] == "WAITING_FOR_APPROVAL"
     recommendations = view(
@@ -106,3 +113,6 @@ def test_admin_workflows_and_business_boundaries(client, monkeypatch):
     assert client.post(path + "/read?source=operational").json()["read"] is True
     assert client.post(path + "/unread?source=operational").json()["read"] is False
     assert snapshot() == before
+    metrics = client.get(root + "/monitoring/summary?source=operational")
+    assert metrics.status_code == 200, metrics.text
+    assert sum(metrics.json()["runs_by_status"].values()) == 10

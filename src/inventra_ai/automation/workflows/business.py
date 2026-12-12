@@ -73,7 +73,7 @@ def execute(session, settings, workflow, payload, run_id, factory):
     if workflow_id == "WF-010":
         return approvals(session, settings, payload.source, run_id, workflow_id, cap)
     if workflow_id == "WF-008":
-        return report(session, settings, payload.source, run_id)
+        return report(session, factory, settings, payload.source, run_id)
     if workflow_id == "WF-009":
         return drift(session, settings, payload.source, run_id, workflow_id, cap, owner)
     if payload.source != "operational":
@@ -288,20 +288,22 @@ def approvals(session, settings, source, run_id, workflow_id, cap):
     }
 
 
-def report(session, settings, source, run_id):
-    repo = AnalyticsRepository(
-        session,
-        Filters(source_type=source.upper()),
-        analytics_config(settings.business_timezone),
-    )
-    contents = {
-        "metrics": wire(executive(repo)),
-        "source": source,
-        "date_from": repo.start.isoformat(),
-        "date_to": repo.end.isoformat(),
-        "freshness": repo.freshness.model_dump(mode="json"),
-        "summary_type": "deterministic",
-    }
+def report(session, factory, settings, source, run_id):
+    # Analytics configures an independent read-only, repeatable-read snapshot.
+    with factory() as read_session:
+        repo = AnalyticsRepository(
+            read_session,
+            Filters(source_type=source.upper()),
+            analytics_config(settings.business_timezone),
+        )
+        contents = {
+            "metrics": wire(executive(repo)),
+            "source": source,
+            "date_from": repo.start.isoformat(),
+            "date_to": repo.end.isoformat(),
+            "freshness": repo.freshness.model_dump(mode="json"),
+            "summary_type": "deterministic",
+        }
     if any(
         len(values) > settings.max_report_rows
         for values in contents["metrics"].values()
