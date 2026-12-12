@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from inventra_ai.api.v1.agents import router as agents_router
 from inventra_ai.api.v1.analytics import router as analytics_router
 from inventra_ai.api.v1.auth import router as auth_router
+from inventra_ai.api.v1.automation import router as automation_router
 from inventra_ai.api.v1.batches import router as batches_router
 from inventra_ai.api.v1.categories import router as categories_router
 from inventra_ai.api.v1.customers import router as customers_router
@@ -54,3 +55,4 @@ router.include_router(ml_router)
 router.include_router(deep_learning_router)
 router.include_router(genai_router)
 router.include_router(agents_router)
+router.include_router(automation_router)

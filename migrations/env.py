@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from inventra_ai import models  # noqa: F401 - register model metadata for Alembic
 from inventra_ai.agentic_ai.state import tables as agentic_tables  # noqa: F401
+from inventra_ai.automation import tables as automation_tables  # noqa: F401
 from inventra_ai.core.config import Settings
 from inventra_ai.data_engineering.contracts import analytics  # noqa: F401
 from inventra_ai.db.base import Base
@@ -15,7 +16,7 @@ from inventra_ai.ml.registry import tables as ml_tables  # noqa: F401
 
 def include_name(name, type_, parent_names):
     if type_ == "schema":
-        return name in (None, "analytics", "ml", "genai", "agentic")
+        return name in (None, "analytics", "ml", "genai", "agentic", "automation")
     return True
 
 

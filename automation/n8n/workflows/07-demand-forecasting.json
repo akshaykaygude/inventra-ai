@@ -1,0 +1,217 @@
+{
+  "name": "WF-007 demand forecasting",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "00000000-0000-4000-8000-000007000000",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "00000000-0000-4000-8000-000007000200",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://host.docker.internal:8000' + '/api/v1/automation/service/workflows/WF-007/run?scheduled=false' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'manual-' + $execution.id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: 'synthetic', execution_id: String($execution.id) }) }}",
+        "options": {
+          "timeout": 60000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "00000000-0000-4000-8000-000007022000",
+      "name": "Submit manual run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://host.docker.internal:8000' + '/api/v1/automation/service/workflows/WF-007/run?scheduled=true' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ 'scheduled-WF-007-' + $now.toUTC().toFormat('yyyyMMddHH') }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: 'synthetic', execution_id: String($execution.id) }) }}",
+        "options": {
+          "timeout": 60000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "00000000-0000-4000-8000-000007022200",
+      "name": "Submit scheduled run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "name": "Backend failed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "id": "bf640007-0891-5bce-b674-77d28ecf21f1",
+      "position": [
+        480,
+        100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5b024b9c-1dc2-5adc-bfe8-34b59c0c6e1f",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "FAILED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Report failed run",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "id": "1b895793-f109-55c2-b143-444057b335d1",
+      "position": [
+        700,
+        0
+      ],
+      "parameters": {
+        "errorMessage": "Inventra returned a failed automation run. Inspect the Inventra run ID."
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Submit manual run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Submit scheduled run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit manual run": {
+      "main": [
+        [
+          {
+            "node": "Backend failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Submit scheduled run": {
+      "main": [
+        [
+          {
+            "node": "Backend failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backend failed": {
+      "main": [
+        [
+          {
+            "node": "Report failed run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "executionOrder": "v1",
+    "executionTimeout": 90
+  }
+}
