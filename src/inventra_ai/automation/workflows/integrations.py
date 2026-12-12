@@ -9,6 +9,7 @@ from inventra_ai.agentic_ai.contracts.types import RunRequest
 from inventra_ai.agentic_ai.services import runs
 from inventra_ai.data_engineering.config import read_config
 from inventra_ai.data_engineering.pipelines.run import PipelineBusy, PipelineFailed, run
+from inventra_ai.data_engineering.synthetic.generator import FIXTURE
 from inventra_ai.db.session import create_db_engine
 from inventra_ai.ml.config import read_config as ml_config
 from inventra_ai.ml.datasets.load import Unavailable
@@ -40,19 +41,25 @@ def inference(session, source, family, subjects, maximum):
 
 
 def pipeline(session, settings, source):
-    if source != "operational" or settings.pipeline_source_url is None:
-        return "SKIPPED", {"reason": "approved_pipeline_source_unavailable"}
     from inventra_ai.core.config import Settings
 
-    source_engine = create_db_engine(
-        Settings(database_url=settings.pipeline_source_url)
-    )
+    source_engine = None
+    profile = None
+    if source == "operational" and settings.pipeline_source_url is not None:
+        source_engine = create_db_engine(
+            Settings(database_url=settings.pipeline_source_url)
+        )
+    elif source == "synthetic" and settings.pipeline_synthetic_fixture:
+        profile = FIXTURE
+    else:
+        return "SKIPPED", {"reason": "approved_pipeline_source_unavailable"}
     try:
         result = run(
             session.get_bind(),
             read_config(settings.pipeline_config_path),
             source.upper(),
             source_engine=source_engine,
+            profile=profile,
             incremental=True,
             timezone_name=settings.business_timezone,
         )
@@ -61,7 +68,8 @@ def pipeline(session, settings, source):
     except PipelineFailed:
         return "FAILED", {"reason": "pipeline_failed"}
     finally:
-        source_engine.dispose()
+        if source_engine is not None:
+            source_engine.dispose()
     return "COMPLETED", jsonable_encoder(result)
 
 
@@ -74,7 +82,6 @@ def replenishment(factory, settings, payload, owner, run_id):
         service_admin = UUID(owner.split(":", 1)[1])
     if payload.product_id is None or payload.warehouse_id is None:
         return "SKIPPED", {"reason": "replenishment_scope_required"}
-    config = agents_config.settings()
     request = RunRequest(
         source_type=payload.source.upper(),
         workflow="replenishment",
@@ -82,15 +89,24 @@ def replenishment(factory, settings, payload, owner, run_id):
         entity_id=payload.product_id,
         warehouse_id=payload.warehouse_id,
     )
-    record, fresh = runs.reserve(
-        factory, service_admin, request, f"automation:{run_id}", config
-    )
+    return advisory(factory, settings, request, service_admin, str(run_id))
+
+
+def advisory(factory, settings, request, owner, key):
+    config = agents_config.settings()
+    updates = {
+        "duration_seconds": min(config.duration_seconds, settings.timeout_seconds)
+    }
+    if not settings.allow_agent_provider:
+        updates.update(mode="deterministic", allow_external=False)
+    config = config.model_copy(update=updates)
+    record, fresh = runs.reserve(factory, owner, request, f"automation:{key}", config)
     if fresh or record["status"] in {"PENDING", "RUNNING"}:
         record = runs.run_graph(
             factory,
             factory.kw["bind"],
-            service_admin,
-            payload.source.upper(),
+            owner,
+            request.source_type,
             record["id"],
             config,
             settings.business_timezone,

@@ -12,7 +12,7 @@ and request fields for each node before use.
 | WF-003 | Product and warehouse UUIDs, plus a configured review owner for service runs. |
 | WF-004 | Operational confirmed and partially received orders. Actual overdue items. |
 | WF-005 | Bounded inference subjects and eligible anomaly artifacts. |
-| WF-006 | Explicit approved read-only operational source URL and pipeline profile. |
+| WF-006 | Explicit approved read-only operational source URL and pipeline profile, or the opt-in synthetic fixture. |
 | WF-007 | Bounded forecast subjects, approved active model, compatible current features. |
 | WF-008 | Source-specific deterministic KPIs and internal snapshot. |
 | WF-009 | Active models and sufficient reference and current observations. |

@@ -128,7 +128,16 @@ def public(row):
 
 def _execute(factory, settings, workflow, payload, run_id):
     graph_setup_failed = False
-    if workflow.identifier == "WF-003" and payload.product_id and payload.warehouse_id:
+    needs_graph = (
+        (
+            workflow.identifier == "WF-003"
+            and payload.product_id
+            and payload.warehouse_id
+        )
+        or (workflow.identifier == "WF-005" and settings.anomaly_agent_review)
+        or (workflow.identifier == "WF-008" and settings.executive_agent_review)
+    )
+    if needs_graph:
         # The first checkpoint setup creates concurrent indexes. It must run
         # before taking the execution transaction's PostgreSQL snapshot.
         try:

@@ -22,6 +22,7 @@ pytestmark = pytest.mark.postgresql
 
 def test_admin_workflows_and_business_boundaries(client, monkeypatch):
     monkeypatch.setenv("INVENTRA_AUTOMATION_ENABLED", "true")
+    monkeypatch.setenv("INVENTRA_AUTOMATION_EXECUTIVE_AGENT_REVIEW", "true")
     supplier, product, mapping, warehouse, bin_id = resource(client, sku="AUT")
     lot = batch(client, product, "AVAILABLE", "2099-01-01")
     payload = {
@@ -108,6 +109,8 @@ def test_admin_workflows_and_business_boundaries(client, monkeypatch):
     downloaded = client.get(root + f"/reports/{report_id}/download?source=operational")
     assert downloaded.status_code == 200, downloaded.text
     assert downloaded.json()["summary_type"] == "deterministic"
+    assert downloaded.json()["advisory_review"]["agent_run_id"]
+    assert downloaded.json()["pending_recommendations"] >= 1
     assert ids["WF-009"]["result"]["reason"] == "active_model_unavailable"
     assert ids["WF-010"]["result"]["alerts_due"] >= 1
     inbox = client.get(root + "/notifications?source=operational").json()
@@ -212,3 +215,15 @@ def test_automation_incremental_pipeline(
     assert replay.json()["id"] == row["id"]
     metadata = view(client, "/data-engineering/runs/" + row["result"]["run_id"])
     assert metadata["status"] == "SUCCESS"
+    monkeypatch.setenv("INVENTRA_AUTOMATION_PIPELINE_SYNTHETIC_FIXTURE", "true")
+    isolated = client.post(
+        path + "/run",
+        json={"source": "synthetic"},
+        headers={"Idempotency-Key": uuid4().hex},
+    ).json()
+    assert isolated["status"] == "COMPLETED", isolated
+    assert {
+        version["source_type"] for version in isolated["result"]["dataset_versions"]
+    } == {
+        "SYNTHETIC",
+    }

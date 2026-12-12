@@ -2,11 +2,12 @@
 
 from hashlib import sha256
 from json import dumps
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import func, insert, select, tuple_
 
+from inventra_ai.agentic_ai.contracts.types import RunRequest
 from inventra_ai.agentic_ai.state import tables as agents
 from inventra_ai.analytics.config import read_config as analytics_config
 from inventra_ai.analytics.repositories.queries import AnalyticsRepository
@@ -21,6 +22,7 @@ from inventra_ai.automation.notifications import (
 from inventra_ai.automation.workflows import integrations
 from inventra_ai.ml.config import read_config as ml_config
 from inventra_ai.ml.datasets.load import Unavailable
+from inventra_ai.ml.inference.service import Subject
 from inventra_ai.ml.monitoring.service import monitor
 from inventra_ai.ml.registry.tables import model_deployments
 from inventra_ai.models import ProductBatch, PurchaseOrder, PurchaseOrderItem
@@ -51,11 +53,33 @@ def execute(session, settings, workflow, payload, run_id, factory):
         status, result = integrations.inference(
             session, payload.source, family, payload.subjects, cap
         )
+        review_started = False
         if workflow_id == "WF-005":
             for item in result.get("items", []):
                 score = item["result"]
                 if score.get("status") == "available" and score.get("review"):
                     entity = item["subject"].get("id")
+                    if (
+                        entity
+                        and owner
+                        and settings.anomaly_agent_review
+                        and not review_started
+                    ):
+                        request = RunRequest(
+                            source_type=payload.source.upper(),
+                            workflow="anomaly_investigation",
+                            question="Review movement and supporting evidence",
+                            subject=Subject.model_validate(item["subject"]),
+                        )
+                        _, review = integrations.advisory(
+                            factory,
+                            settings,
+                            request,
+                            UUID(owner.split(":", 1)[1]),
+                            f"{run_id}:anomaly",
+                        )
+                        result["advisory_review"] = review
+                        review_started = True
                     if entity:
                         alert(
                             session,
@@ -73,7 +97,7 @@ def execute(session, settings, workflow, payload, run_id, factory):
     if workflow_id == "WF-010":
         return approvals(session, settings, payload.source, run_id, workflow_id, cap)
     if workflow_id == "WF-008":
-        return report(session, factory, settings, payload.source, run_id)
+        return report(session, factory, settings, payload, run_id, owner)
     if workflow_id == "WF-009":
         return drift(session, settings, payload.source, run_id, workflow_id, cap, owner)
     if payload.source != "operational":
@@ -288,7 +312,8 @@ def approvals(session, settings, source, run_id, workflow_id, cap):
     }
 
 
-def report(session, factory, settings, source, run_id):
+def report(session, factory, settings, payload, run_id, owner):
+    source = payload.source
     # Analytics configures an independent read-only, repeatable-read snapshot.
     with factory() as read_session:
         repo = AnalyticsRepository(
@@ -310,6 +335,48 @@ def report(session, factory, settings, source, run_id):
         if isinstance(values, list)
     ):
         return "SKIPPED", {"reason": "report_row_limit"}
+    d = model_deployments.c
+    active_families = set(
+        session.scalars(
+            select(d.family).where(
+                d.source_type == source.upper(),
+                d.status == "ACTIVE",
+                d.ended_at.is_(None),
+            )
+        )
+    )
+    contents["model_availability"] = {
+        family: "active_model" if family in active_families else "unavailable"
+        for family in ("demand", "anomaly")
+    }
+    if owner:
+        owner_id = UUID(owner.split(":", 1)[1])
+        approvals = agents.approvals.c
+        contents["pending_recommendations"] = session.scalar(
+            select(func.count())
+            .select_from(agents.approvals)
+            .where(
+                approvals.owner_id == owner_id,
+                approvals.source_type == source.upper(),
+                approvals.status == "pending",
+                approvals.expires_at > func.now(),
+            )
+        )
+        if settings.executive_agent_review:
+            request = RunRequest(
+                source_type=source.upper(),
+                workflow="daily_review",
+                question="Summarize the daily business review using available evidence",
+                entity_id=payload.product_id,
+                warehouse_id=payload.warehouse_id,
+            )
+            _, contents["advisory_review"] = integrations.advisory(
+                factory,
+                settings,
+                request,
+                owner_id,
+                f"{run_id}:executive",
+            )
     checksum = sha256(dumps(contents, sort_keys=True).encode()).hexdigest()
     report_id = uuid4()
     session.execute(
@@ -324,7 +391,8 @@ def report(session, factory, settings, source, run_id):
     )
     return "PARTIAL", {
         "report_id": str(report_id),
-        "unavailable_sections": ["forecast", "anomaly", "pending recommendations"],
+        "availability": contents["model_availability"],
+        "advisory_review": contents.get("advisory_review", {"status": "not_requested"}),
     }
 
 

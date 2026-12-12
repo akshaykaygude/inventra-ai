@@ -66,9 +66,13 @@ class AutomationSettings(BaseSettings):
     webhook_secret: SecretStr | None = None
     webhook_tolerance_seconds: int = Field(default=300, ge=1, le=900)
     max_webhook_bytes: int = Field(default=16384, ge=1024, le=65536)
+    pipeline_synthetic_fixture: bool = False
     pipeline_source_url: SecretStr | None = None
     pipeline_config_path: Path | None = None
     service_admin_owners: dict[str, UUID] = Field(default_factory=dict)
+    executive_agent_review: bool = False
+    anomaly_agent_review: bool = False
+    allow_agent_provider: bool = False
     replenishment_admin_id: UUID | None = None
     external_delivery: bool = False
     email_workflow_destinations: dict[str, str] = Field(default_factory=dict)
