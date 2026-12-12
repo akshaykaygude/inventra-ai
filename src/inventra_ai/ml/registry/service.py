@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from sqlalchemy import func, insert, select, update
 
-from inventra_ai.ml.datasets.load import Unavailable
-from inventra_ai.ml.registry.artifacts import verified_bytes
+from inventra_ai.ml.datasets.load import Unavailable, check_compatibility, load_dataset
+from inventra_ai.ml.registry.artifacts import load
 from inventra_ai.ml.registry.tables import model_deployments, model_versions
 
 D = model_deployments.c
@@ -76,7 +76,9 @@ def transition(session, config, source, model_id, status, admin_id):
             raise Unavailable(
                 "Operational evaluation acceptance criteria are unavailable"
             )
-        verified_bytes(config.model_root, model)
+        data = load_dataset(session, config, model["family"], source)
+        check_compatibility(data, model["contract"])
+        load(config.model_root, model)
     elif status == "RETIRED" and last not in {"ACTIVE", "RETIRED"}:
         raise Unavailable("Only deployed models can be retired")
     elif status == "REJECTED" and last not in {"CANDIDATE", "VALIDATED"}:

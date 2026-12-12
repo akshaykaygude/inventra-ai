@@ -1,0 +1,24 @@
+groups:
+  - name: application
+    rules:
+      - alert: Unavailable
+        expr: 'up{job="inventra"} == 0'
+        for: 2m
+      - alert: DatabaseUnavailable
+        expr: 'inventra_database_up == 0'
+        for: 2m
+      - alert: ApiErrors
+        expr: 'sum(increase(inventra_http_total{status="5xx"}[5m])) >= 5'
+        for: 5m
+      - alert: HighLatency
+        expr: 'histogram_quantile(0.95, sum by(le) (rate(inventra_duration_seconds_bucket[5m]))) > 2 and sum(increase(inventra_duration_seconds_count[5m])) > 50'
+        for: 5m
+      - alert: PipelineFailure
+        expr: 'inventra_runs{kind="pipeline",outcome="failed"} > 0'
+        for: 2m
+      - alert: ArtifactFailure
+        expr: 'inventra_integrity_failures > 0'
+        for: 1m
+      - alert: AutomationFailures
+        expr: 'inventra_runs{kind="automation",outcome="failed"} >= 3'
+        for: 5m

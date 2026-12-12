@@ -1,0 +1,39 @@
+name: Approved private deployment
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        type: choice
+        options: [demo, staging]
+        required: true
+      operation:
+        type: choice
+        options: [deploy, rollback]
+        required: true
+permissions:
+  contents: read
+concurrency: private-deployment
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_DEPLOYMENT == 'true'
+    environment: ${{ inputs.target }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Invoke reviewed host release script
+        env:
+          OP: ${{ inputs.operation }}
+          BACK: ${{ vars.APPROVED_BACKEND_DIGEST }}
+          WEB: ${{ vars.APPROVED_FRONTEND_DIGEST }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          HOST_KEY: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          COMPATIBLE: ${{ vars.SCHEMA_COMPATIBLE }}
+        run: |
+          [[ "$OP" = deploy || "$OP" = rollback ]]
+          [[ "$BACK" =~ ^[a-f0-9]{64}$ && "$WEB" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$COMPATIBLE" = confirmed && "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key"
+          printf '%s\n' "$HOST_KEY" > "$RUNNER_TEMP/known"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" -i "$RUNNER_TEMP/key" "inventra@$HOST" \
+            "cd /srv/inventra && test \$(git rev-parse HEAD) = $GITHUB_SHA && BACKEND_IMAGE=ghcr.io/akshaykaygude/inventra-ai-backend@sha256:$BACK FRONTEND_IMAGE=ghcr.io/akshaykaygude/inventra-ai-frontend@sha256:$WEB SCHEMA_COMPATIBLE=confirmed sh deployment/scripts/release.sh $OP"

@@ -85,3 +85,22 @@ jobs:
           cd frontend
           npx playwright install --with-deps chromium
           npm run e2e
+
+      - name: Validate deployment, build images and exercise production SPA
+        run: sh deployment/scripts/ci.sh
+
+      - uses: aquasecurity/setup-trivy@a0e5e8d8f5936915ac0292775f38a64d6fabe7a7
+        with:
+          version: v0.77.0
+      - name: Review deployment findings and generate SBOMs
+        run: |
+          trivy config --severity HIGH,CRITICAL --exit-code 1 deployment
+          trivy fs --scanners vuln --severity HIGH,CRITICAL frontend/package-lock.json
+          for image in inventra-backend inventra-web; do
+            trivy image --scanners vuln --severity HIGH,CRITICAL "$image:local"
+            trivy image --format cyclonedx --output "$image.sbom.json" "$image:local"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: container-sboms
+          path: '*.sbom.json'

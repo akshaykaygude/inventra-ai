@@ -1,0 +1,9 @@
+stages:
+  definition:
+    cmd: python deployment/scripts/dataset.py
+    deps:
+      - configs/data_engineering/example.toml
+      - deployment/scripts/dataset.py
+      - src/inventra_ai/data_engineering/synthetic/generator.py
+    outs:
+      - fixture-definition.json

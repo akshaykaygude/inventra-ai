@@ -93,6 +93,7 @@ def execute(factory, config, family, source, version=None, *, baselines_only=Fal
                 finish(session, "SUCCEEDED", report)
             return {"run_id": str(run_id), **report}
         digest = publish(config.model_root, model_id, fitted, metadata)
+        report.update(model_id=str(model_id), artifact_checksum=digest)
         report["tracking"] = track(config, run_id, family, source, report, metadata)
         model = dict(
             id=model_id,
@@ -104,7 +105,6 @@ def execute(factory, config, family, source, version=None, *, baselines_only=Fal
             contract=metadata,
             parameters=report["selected"]["parameters"],
         )
-        report.update(model_id=str(model_id), artifact_checksum=digest)
         with factory.begin() as session:
             session.execute(insert(model_versions).values(**model))
             session.execute(

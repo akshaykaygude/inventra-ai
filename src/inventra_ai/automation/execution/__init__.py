@@ -25,6 +25,10 @@ def _lock_id(value):
 
 
 def _event(session, run_id, kind, **details):
+    from inventra_ai.telemetry import correlation, record
+
+    if correlation.get():
+        record("workflow", workflow_run=str(run_id), state=kind)
     session.execute(
         insert(t.events).values(id=uuid4(), run_id=run_id, kind=kind, details=details)
     )
