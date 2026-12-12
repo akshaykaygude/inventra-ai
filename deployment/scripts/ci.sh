@@ -50,7 +50,29 @@ stack health
 test "$(dc exec -T db psql -U postgres -d inventra -Atc 'select count(*) from admins')" = 1
 dc --profile monitoring up -d --wait --wait-timeout 240 --no-deps prometheus grafana
 dc exec -T grafana sh -c 'wget -qO- http://127.0.0.1:3000/api/health'
-dc --profile training up -d --wait --wait-timeout 240 mlflow
+python - <<'PY'
+import base64, json
+from pathlib import Path
+from urllib.request import Request, urlopen
+env=dict(line.split("=",1) for line in Path("deployment/private/demo.env").read_text().splitlines())
+auth=base64.b64encode(("admin:"+env["GRAFANA_PASSWORD"]).encode()).decode()
+def fetch(path):
+    request=Request("http://127.0.0.1:3000/api/"+path,headers={"Authorization":"Basic "+auth})
+    return json.load(urlopen(request,timeout=10))
+for index in range(6):
+    assert fetch("dashboards/uid/inventra-"+str(index))["dashboard"]["panels"]
+result=fetch("datasources/proxy/uid/inventra/api/v1/query?query=inventra_database_up")
+assert result["data"]["result"][0]["value"][1]=="1"
+print("Six dashboards and live Prometheus database sample verified")
+PY
+tracking_ready() {
+  if ! dc --profile training up -d --wait --wait-timeout 240 mlflow; then
+    dc --profile training logs --tail 40 mlflow
+    docker inspect --format '{{.State.OOMKilled}} {{json .State.Health}}' "$(dc --profile training ps -aq mlflow)"
+    exit 1
+  fi
+}
+tracking_ready
 dc --profile training run --rm --no-deps -T trainer python - <<'PY'
 from inventra_ai.ml.training.tracking import track
 from types import SimpleNamespace
@@ -62,7 +84,7 @@ track(SimpleNamespace(tracking_root=Path("/tmp/runs"),seed=1),uuid4(),
       test={"count":1},seconds=0),{})
 PY
 dc --profile training restart mlflow
-dc --profile training up -d --wait --wait-timeout 240 mlflow
+tracking_ready
 dc --profile training run --rm --no-deps -T trainer python - <<'PY'
 from mlflow import MlflowClient
 import hashlib
