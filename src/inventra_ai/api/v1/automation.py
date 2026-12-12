@@ -490,7 +490,7 @@ def monitoring(request: Request, actor: Actor, source: Source):
             .where(
                 approval.owner_id == actor.id,
                 approval.source_type == source.upper(),
-                approval.status == "PENDING",
+                approval.status == "pending",
                 approval.expires_at > func.now(),
             )
         )

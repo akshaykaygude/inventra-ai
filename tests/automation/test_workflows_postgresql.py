@@ -1,7 +1,11 @@
 """Exercise the automation router over fictional business records."""
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from hashlib import sha256
+from hmac import new
+from json import dumps
+from secrets import token_urlsafe
 from uuid import uuid4
 
 import pytest
@@ -10,7 +14,7 @@ from inventra_ai.automation.workflows import WORKFLOWS
 from tests.test_batches_postgresql import batch_schema as batch_schema
 from tests.test_batches_postgresql import client as client
 from tests.test_inventory_postgresql import batch, posting, view
-from tests.test_orders_postgresql import action, order, resource
+from tests.test_orders_postgresql import action, exercise_orders, order, resource
 from tests.test_supplier_postgresql import ROOT, create
 
 pytestmark = pytest.mark.postgresql
@@ -116,3 +120,95 @@ def test_admin_workflows_and_business_boundaries(client, monkeypatch):
     metrics = client.get(root + "/monitoring/summary?source=operational")
     assert metrics.status_code == 200, metrics.text
     assert sum(metrics.json()["runs_by_status"].values()) == 10
+
+
+def test_service_and_webhook_http_scope(client, monkeypatch):
+    monkeypatch.setenv("INVENTRA_AUTOMATION_ENABLED", "true")
+    secret = token_urlsafe(32)
+    signing_key = token_urlsafe(32)
+    monkeypatch.setenv(
+        "INVENTRA_AUTOMATION_CREDENTIALS",
+        dumps(
+            {
+                "test": {
+                    "identity": "fictional-scheduler",
+                    "secret_digest": sha256(secret.encode()).hexdigest(),
+                    "scopes": ["operational"],
+                    "permissions": ["automation:WF-001:run"],
+                    "expires_at": (
+                        datetime.now(UTC) + timedelta(minutes=5)
+                    ).isoformat(),
+                }
+            }
+        ),
+    )
+    monkeypatch.setenv("INVENTRA_AUTOMATION_WEBHOOK_SECRET", signing_key)
+    base = ROOT + "/automation"
+    assert client.patch(base + "/workflows/WF-001", json={"enabled": True}).is_success
+    key = uuid4().hex
+    service_headers = {
+        "Authorization": f"Bearer test.{secret}",
+        "Idempotency-Key": key,
+    }
+    path = base + "/service/workflows/WF-001/run"
+    assert (
+        client.post(
+            path, json={"source": "synthetic"}, headers=service_headers
+        ).status_code
+        == 403
+    )
+    assert client.get(base + "/workflows", headers=service_headers).status_code == 401
+    result = client.post(path, json={"source": "operational"}, headers=service_headers)
+    assert result.is_success, result.text
+    item = result.json()
+    assert item["actor"] == "service:fictional-scheduler"
+    assert item["status"] == "COMPLETED"
+    path = base + f"/service/runs/{item['id']}?workflow_id=WF-001&source=operational"
+    assert client.get(path, headers=service_headers).json()["id"] == item["id"]
+
+    body = b'{"source":"operational"}'
+    timestamp = str(int(datetime.now(UTC).timestamp()))
+    signature = new(
+        signing_key.encode(), f"WF-001.{key}.{timestamp}.".encode() + body, sha256
+    ).hexdigest()
+    headers = {
+        **service_headers,
+        "X-Event-Id": key,
+        "X-Timestamp": timestamp,
+        "X-Signature": f"sha256={signature}",
+    }
+    webhook = base + "/webhooks/WF-001"
+    assert client.post(webhook, content=body + b" ", headers=headers).status_code == 401
+    accepted = client.post(webhook, content=body, headers=headers)
+    assert accepted.is_success, accepted.text
+    assert accepted.json()["trigger"] == "webhook"
+    assert client.post(webhook, content=body, headers=headers).status_code == 409
+
+
+def test_automation_incremental_pipeline(
+    client, postgres_settings, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("INVENTRA_AUTOMATION_ENABLED", "true")
+    monkeypatch.setenv(
+        "INVENTRA_AUTOMATION_PIPELINE_SOURCE_URL",
+        postgres_settings.database_url.get_secret_value(),
+    )
+    profile = tmp_path / "pipeline.toml"
+    artifact_root = (tmp_path / "artifacts").as_posix()
+    profile.write_text(f'artifact_root = "{artifact_root}"\n', encoding="utf-8")
+    monkeypatch.setenv("INVENTRA_AUTOMATION_PIPELINE_CONFIG_PATH", str(profile))
+    exercise_orders(client)
+    path = ROOT + "/automation/workflows/WF-006"
+    assert client.patch(path, json={"enabled": True}).is_success
+    payload = {"source": "operational"}
+    headers = {"Idempotency-Key": uuid4().hex}
+    response = client.post(path + "/run", json=payload, headers=headers)
+    assert response.is_success, response.text
+    row = response.json()
+    assert row["status"] == "COMPLETED", row
+    assert row["result"]["analytical_counts"]["fact_stock_movements"] == 4
+    assert len(row["result"]["dataset_versions"]) == 4
+    replay = client.post(path + "/run", json=payload, headers=headers)
+    assert replay.json()["id"] == row["id"]
+    metadata = view(client, "/data-engineering/runs/" + row["result"]["run_id"])
+    assert metadata["status"] == "SUCCESS"

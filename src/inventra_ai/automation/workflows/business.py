@@ -258,7 +258,7 @@ def approvals(session, settings, source, run_id, workflow_id, cap):
             select(c.id, c.owner_id, c.recommendation_id, c.version, c.expires_at)
             .where(
                 c.source_type == source.upper(),
-                c.status == "PENDING",
+                c.status == "pending",
                 c.expires_at > func.now(),
             )
             .order_by(c.expires_at, c.id)

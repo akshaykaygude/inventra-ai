@@ -41,6 +41,8 @@ def enabled(session, settings, workflow):
 
 
 def run(factory, settings, workflow, payload, actor, key, trigger, event_key=None):
+    namespace = "webhook" if event_key else "workflow"
+    key = sha256(f"{namespace}:{key}".encode()).hexdigest()
     logical_input = payload.model_dump_json(exclude={"execution_id"})
     fingerprint = sha256(logical_input.encode()).hexdigest()
     c = t.runs.c
