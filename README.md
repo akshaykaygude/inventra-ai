@@ -852,3 +852,15 @@ See the [automation architecture](docs/automation-architecture.md),
 [n8n setup](docs/n8n-setup-guide.md), [workflow catalog](docs/n8n-workflow-catalog.md),
 and [runbook](docs/automation-runbook.md). The ten n8n exports are inactive
 by default. Backend enablement and n8n activation are separate controls.
+
+
+## Frontend workspace
+
+The React workspace is in `frontend/`. Use Node.js 24 LTS, run `npm ci`
+and `npm run dev` there, and open `http://127.0.0.1:5173`. The local Vite
+proxy expects FastAPI at `http://127.0.0.1:8000`.
+
+See the [setup guide](docs/frontend-setup-guide.md),
+[route catalog](docs/frontend-route-catalog.md),
+[architecture](docs/frontend-architecture.md), and
+[testing guide](docs/frontend-testing-guide.md).

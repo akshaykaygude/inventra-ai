@@ -54,3 +54,34 @@ jobs:
           INVENTRA_TEST_DATABASE_URL: >-
             postgresql+psycopg://inventra_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/inventra_ai_test
         run: python -m pytest -v -m postgresql
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm run test
+          npm run build
+
+      - name: Run real backend browser tests
+        env:
+          INVENTRA_E2E_MANAGED: "1"
+          INVENTRA_E2E_ADMIN_EMAIL: fictional-admin@example.com
+          INVENTRA_DATABASE_URL: >-
+            postgresql+psycopg://inventra_ci:ci-${{ github.run_id }}-${{ github.run_attempt }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/inventra_ai_test
+        run: |
+          export INVENTRA_E2E_ADMIN_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          export INVENTRA_JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          python -m alembic upgrade head
+          python frontend/e2e/seed.py
+          cd frontend
+          npx playwright install --with-deps chromium
+          npm run e2e
