@@ -1,0 +1,10 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+!src/lib/
+!src/lib/*.ts
+!src/lib/*.json
