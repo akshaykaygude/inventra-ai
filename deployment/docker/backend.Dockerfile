@@ -1,13 +1,16 @@
-FROM python:3.11-slim-bookworm AS build
+FROM python:3.11-slim-trixie AS build
 WORKDIR /build
 COPY pyproject.toml README.md ./
 COPY src src
-RUN python -m venv /opt/app && /opt/app/bin/pip install --no-cache-dir "setuptools>=78.1.1" && \
+RUN python -m venv /opt/app && /opt/app/bin/pip install --no-cache-dir --upgrade "setuptools>=82" && \
     /opt/app/bin/pip install --no-cache-dir torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu && \
     /opt/app/bin/pip install --no-cache-dir ".[ml,dl,genai,agents,automation,ml-training]" && /opt/app/bin/pip check
 
-FROM python:3.11-slim-bookworm
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* && useradd -m -u 10001 app
+FROM python:3.11-slim-trixie
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && \
+    apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* && \
+    python -m pip install --upgrade --no-cache-dir "setuptools>=82" && \
+    useradd -m -u 10001 app
 COPY --from=build /opt/app /opt/app
 ENV PATH="/opt/app/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app

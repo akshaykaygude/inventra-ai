@@ -48,6 +48,19 @@ or high/critical production npm findings in the local lock scan. Local setuptool
 rescan returned zero high/critical findings. Image results can differ. Inspect
 the job report and [limitations](project-limitations.md) before release.
 
+## Linux container evidence
+[PR run 48979093061](https://github.com/akshaykaygude/inventra-ai/actions/runs/48979093061)
+verified both builds, migration, seven additional Chromium journeys against
+production assets, PostgreSQL restore and restart, seven promtool rules,
+six provisioned dashboards, a live database sample and MLflow report digest
+after restart. Startup took 30 seconds on that runner. A resource snapshot found
+1.833 GiB for MLflow near its previous 2 GiB ceiling. The demo now permits 3 GiB.
+Trivy found 87 Debian, four Python and 33 Alpine high/critical findings on
+that earlier build. The follow-up image revision updates Debian, Alpine packages
+and both copies of setuptools. Consult the latest SBOM and scan, including
+distribution findings with no published fix, before any release. #43 tracks
+remaining security review. Passing CI does not authorize publication.
+
 ## Operator references
 * [Deployment](deployment-architecture.md), [setup](docker-setup-guide.md),
   [security](deployment-security-guide.md), [cloud](cloud-deployment-guide.md)
