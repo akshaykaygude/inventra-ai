@@ -315,11 +315,16 @@ test("advisory replenishment, approval reminder, decision and resume", async ({
   });
   await page.getByRole("link", { name: "Agents", exact: true }).click();
   await page.getByRole("button", { name: "Create record" }).click();
+  // Replenishment reads warehouse_id, separate from subject.warehouse_id.
+  await page
+    .getByRole("dialog")
+    .getByLabel("Warehouse id", { exact: true })
+    .and(page.locator('input[name="warehouse_id"]'))
+    .fill(warehouse.id);
   await submit(page, "Create record", {
     "Question *": "Review replenishment",
     Workflow: "replenishment",
     "Entity id": product.id,
-    "Warehouse id": warehouse.id,
   });
   await expect(page.getByRole("dialog")).toContainText("WAITING_FOR_APPROVAL");
   await expect(page.getByRole("dialog")).toContainText("50");
