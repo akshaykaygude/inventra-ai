@@ -99,6 +99,7 @@ jobs:
           for image in inventra-backend inventra-web; do
             trivy image --scanners vuln --severity HIGH,CRITICAL "$image:local"
             trivy image --format cyclonedx --output "$image.sbom.json" "$image:local"
+            trivy image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$image:local"
           done
       - uses: actions/upload-artifact@v4
         with:
